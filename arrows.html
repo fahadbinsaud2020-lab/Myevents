@@ -737,7 +737,8 @@ async function openBoard(tab){
   const d=boardCache.data,rows=tab==='day'?(d.daily||[]):(d.overall||[]);
   if(!rows.length){box.innerHTML='<div class="empty">'+(tab==='day'?'لم يُنهِ أحد تحدي اليوم بعد.<br>كن الأول!':'لا يوجد لاعبون بعد.')+'</div>';return}
   box.innerHTML=rows.map((r,i)=>{
-    const rk=i<3?' r'+(i+1):'',me=r.id===S.pid?' me':'';
+    const nn=v=>String(v||'').trim().replace(/\s+/g,' ').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+    const rk=i<3?' r'+(i+1):'',me=(r.id===S.pid||nn(r.name)===nn(S.name))?' me':'';
     const st=Math.max(0,Math.min(3,Math.round(+r.stars)||0));
     const sc=tab==='day'?(r.done===false||!st?'لم يُكمل':'<span class="st">'+'★'.repeat(st)+'</span> '+fmt(+r.secs))
       :'م '+esc(r.level)+' · <span class="st">★</span>'+esc(r.total);
