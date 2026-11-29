@@ -44,6 +44,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .lvlBox{flex-direction:column;padding:0 14px;line-height:1}
 .lvlBox span{font-size:13px;color:var(--muted);font-weight:700}
 .lvlBox b{font-size:24px;font-weight:900;margin-top:3px}
+.lvlBox.hard{box-shadow:0 0 0 2.5px var(--bad),var(--shadow)}.lvlBox.hard span,.lvlBox.hard b{color:var(--bad)}
 .hearts{gap:4px;padding:0 10px;flex:1}
 .hearts svg{width:26px;height:26px;transition:transform .25s,opacity .25s}
 .hearts svg.lost{opacity:.22;transform:scale(.8);filter:grayscale(1)}
@@ -91,8 +92,8 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .lb.me{background:rgba(91,110,225,.12)}
 .rk{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:15px;background:rgba(127,135,170,.18);flex:none}
 .rk.r1{background:#f5c33b;color:#5a3d00}.rk.r2{background:#cfd4de;color:#3a4050}.rk.r3{background:#e2a06a;color:#4a2508}
-.lb .nm{flex:1;font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lb .sc{font-weight:800;font-size:15px;color:var(--muted);white-space:nowrap;direction:ltr}
+.lb .nm{flex:1 1 40%;font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .sc{flex:0 0 auto;max-width:50%;overflow:hidden;font-weight:800;font-size:15px;color:var(--muted);white-space:nowrap;direction:ltr}
 .lb .st{color:#f2b01e;letter-spacing:-2px}
 .empty{padding:26px 10px;text-align:center;color:var(--muted);font-weight:700;line-height:1.7}
 .toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:14px;font-weight:700;font-size:15px;opacity:0;pointer-events:none;transition:all .25s;z-index:30;white-space:nowrap}
@@ -144,7 +145,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   <div class="tip" id="tip"></div>
   <div id="wrap"><canvas id="cv"></canvas></div>
   <div class="tools">
-    <button class="tool" id="btnGrid" aria-label="إظهار الشبكة"><svg viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.6" stroke-linecap="round"><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></button>
+    <button class="tool off" id="btnGrid" aria-label="خطوط الاتجاه"><svg viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.6" stroke-linecap="round"><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></button>
     <button class="tool" id="btnTheme" aria-label="تغيير الألوان"><svg viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.2"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2.1-.5-1.3.4-2.4 1.8-2.4H18a3 3 0 0 0 3-3c0-5.5-4-10.5-9-10.5z"/><circle cx="7.5" cy="11" r="1.3" fill="#e5484d" stroke="none"/><circle cx="10.5" cy="7" r="1.3" fill="#f08c2b" stroke="none"/><circle cx="15" cy="7.5" r="1.3" fill="#1f9d55" stroke="none"/></svg></button>
     <button class="tool" id="btnHint" aria-label="تلميح"><svg viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2.4" stroke-linecap="round"><path d="M9 18h6M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-3.7 11.8c.5.4.7 1 .7 1.6v.6h6v-.6c0-.6.2-1.2.7-1.6A6.5 6.5 0 0 0 12 2.5z"/></svg><span class="badge" id="hintCount">5</span></button>
   </div>
@@ -162,10 +163,27 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 
 <!-- خسارة -->
 <div class="modal" id="mLose"><div class="card">
-  <h2>نفدت المحاولات</h2>
-  <p>اصطدمت ثلاث مرات. تأمّل اتجاه الرأس قبل الضغط، وجرّب من جديد.</p>
+  <h2 id="loseTitle">نفدت المحاولات</h2>
+  <p id="loseText">اصطدمت ثلاث مرات. تأمّل اتجاه الرأس قبل الضغط، وجرّب من جديد.</p>
   <button class="bigBtn btnOrange" id="btnRetry">إعادة المحاولة</button>
+  <button class="bigBtn btnBlue" id="btnLoseBoard" style="display:none">عرض الترتيب</button>
   <button class="ghost" id="btnLoseHome">الرئيسية</button>
+</div></div>
+
+<!-- قبل بدء تحدي اليوم -->
+<div class="modal" id="mDaily"><div class="card">
+  <h2>تحدي اليوم</h2>
+  <p>لوح واحد للجميع، و<b>محاولة واحدة فقط</b> في اليوم.<br>يبدأ حساب الوقت عند الضغط على «ابدأ»، وتنتهي المحاولة بالفوز أو بنفاد القلوب أو بالخروج.</p>
+  <button class="bigBtn btnOrange" id="btnDailyGo">ابدأ</button>
+  <button class="ghost" id="btnDailyLater">لاحقًا</button>
+</div></div>
+
+<!-- تأكيد الخروج من التحدي -->
+<div class="modal" id="mExit"><div class="card">
+  <h2>الخروج من التحدي؟</h2>
+  <p>إذا خرجت الآن انتهت محاولتك لهذا اليوم ولن تستطيع اللعب مرة أخرى.</p>
+  <button class="bigBtn btnBlue" id="btnExitStay">أكمل اللعب</button>
+  <button class="ghost" id="btnExitGo" style="color:var(--bad)">خروج وإنهاء المحاولة</button>
 </div></div>
 
 <!-- الإعدادات -->
@@ -218,7 +236,7 @@ const store={get(k,d){try{const v=localStorage.getItem('fakk_'+k);return v==null
 /* ضع هنا رابط تطبيق Apps Script بعد نشره (Deploy → Web app) */
 const API='https://script.google.com/macros/s/AKfycbz8dLyhg4-Y_Qx88Bh4GQ1NRzARclKpIUC5-iTwbv7kDErW1rpT7RNXRF8FucSV3ooi9g/exec';
 
-const DEF={name:'',pid:'',level:1,hints:5,stars:{},sound:true,vib:true,theme:0,grid:true,daily:{},seenHow:false};
+const DEF={name:'',pid:'',level:1,hints:5,stars:{},sound:true,vib:true,theme:0,guides:false,dailyTry:{},seenHow:false,seenSafe:false};
 const S={};for(const k in DEF)S[k]=store.get(k,DEF[k]);
 const save=()=>{for(const k in S)store.set(k,S[k])};
 if(!S.pid){S.pid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);save()}
@@ -234,90 +252,204 @@ const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
 function rngOf(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 /* صعوبة المرحلة */
+/* أشكال المراحل المرسومة: x من -1 إلى 1، و y من الأعلى للأسفل */
+const SHAPES={
+  heart:(x,y)=>{x*=1.12;y=-y*1.02+.3;const a=x*x+y*y-1;return a*a*a-x*x*y*y*y<=0},
+  crescent:(x,y)=>x*x+(y/1.3)**2<=1&&(x-.45)**2+((y+.1)/1.15)**2>=.6,
+  diamond:(x,y)=>Math.abs(x)+Math.abs(y)/1.42<=1,
+  mosque:(x,y)=>{const ax=Math.abs(x);
+    return (ax<=.64&&y>=.05&&y<=1.42)||(x*x+((y-.1)/1.05)**2<=.5)||(ax<=.09&&y>=-.98&&y<=-.6)
+      ||(Math.abs(ax-.88)<=.11&&y>=-.8&&y<=1.42)||(Math.abs(ax-.88)<=.2&&y>=-.52&&y<=-.36)},
+  ring:(x,y)=>{const r=x*x+(y/1.38)**2;return r<=1&&r>=.2},
+  star:(x,y)=>{const a=Math.atan2(y,x)+Math.PI/2,k=((a/(2*Math.PI/5))%1+1)%1,t=Math.abs(k-.5)*2;return Math.hypot(x,(y-.08)/1.15)<=.4+.62*t**1.7}
+};
+const SHAPE_NAMES={heart:'قلب',crescent:'هلال',diamond:'معيّن',mosque:'مسجد',ring:'حلقة',star:'نجمة'};
+const SHAPE_ORDER=['crescent','heart','mosque','star','diamond','ring'];
+function shapeOf(lv){return lv>=18&&lv%4===2?SHAPE_ORDER[Math.floor(lv/4)%SHAPE_ORDER.length]:null}
+function isHard(lv){return lv>=10&&lv%5===0}
+function shapeMask(W,H,name){const f=SHAPES[name],m=new Uint8Array(W*H),hs=H/W;
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){const x=((c+.5)/W)*2-1,y=(((r+.5)/H)*2-1)*hs;m[r*W+c]=f(x,y)?1:0}
+  return m}
+
 function cfg(lv){
-  const cols=Math.min(5+Math.floor(lv/5),11);
-  return{cols,rows:Math.min(Math.round(cols*1.5),17),maxLen:Math.min(3+Math.floor(lv/4),9),
-    fill:Math.min(.6+lv*.01,.86),turn:Math.min(.38+lv*.005,.55),tries:Math.min(2+Math.floor(lv/3),14)};
+  const shape=shapeOf(lv),hard=isHard(lv);
+  let cols=lv<=42?Math.min(5+Math.floor(lv/6),12):Math.min(12+Math.floor((lv-42)/10),20);
+  if(shape)cols=Math.min(Math.max(16,Math.round(cols*1.2)),22);
+  return{cols,rows:Math.min(Math.round(cols*1.45),32),shape,hard,
+    maxLen:Math.min(3+Math.floor(lv/4)+(hard?4:0),28),
+    keep:hard?1:Math.min(.5+lv*.04,1),    // نسبة الأسهم المتبقية (المراحل الأولى أخف)
+    turn:Math.min(.3+lv*.004,.62),
+    pick:hard?1:Math.min(lv/45,1),        // 0 = أسهل مرشح، 1 = أصعب مرشح
+    safe:lv>=15?(lv>=60?3:2):0,           // عدد المفاتيح اللازمة لفتح الخزنة
+    tries:(lv<4?4:cols>=16?6:12)+(hard?4:0)};
 }
 
-/* توليد مرحلة قابلة للحل دائمًا:
-   كل سهم جديد يجب أن يكون طريقه مفتوحًا عند وضعه، فيكون الترتيب العكسي حلًّا مضمونًا */
-function genOnce(lv,R){
-  const c=cfg(lv),W=c.cols,H=c.rows,N=W*H;
-  const occ=new Int16Array(N).fill(-1),arrows=[];
-  let filled=0,tries=0,lastColor=-1;
-  while(tries<9000&&filled<N*c.fill){
-    tries++;
-    const len=2+Math.floor(Math.pow(R(),.75)*(c.maxLen-1));
-    let x=Math.floor(R()*W),y=Math.floor(R()*H);
-    if(occ[y*W+x]!==-1)continue;
-    const path=[[x,y]],inP=new Set([y*W+x]);
-    let d=Math.floor(R()*4);
-    for(let i=1;i<len;i++){
-      if(i>1&&R()<c.turn)d=(d+(R()<.5?1:3))%4;
-      const opts=[d,(d+1)%4,(d+3)%4];
-      if(R()<.5)[opts[1],opts[2]]=[opts[2],opts[1]];
-      let moved=false;
-      for(const o of opts){
-        const nx=x+DIRS[o][0],ny=y+DIRS[o][1];
-        if(nx<0||ny<0||nx>=W||ny>=H)continue;
-        const k=ny*W+nx;if(occ[k]!==-1||inP.has(k))continue;
-        x=nx;y=ny;d=o;path.push([x,y]);inP.add(k);moved=true;break;
-      }
-      if(!moved)break;
-    }
-    if(path.length<2)continue;
-    const h=path[path.length-1],p=path[path.length-2],dir=[h[0]-p[0],h[1]-p[1]];
-    let rx=h[0]+dir[0],ry=h[1]+dir[1],ok=true;
-    while(rx>=0&&ry>=0&&rx<W&&ry<H){const k=ry*W+rx;if(occ[k]!==-1||inP.has(k)){ok=false;break}rx+=dir[0];ry+=dir[1]}
-    if(!ok)continue;
-    const id=arrows.length;for(const q of path)occ[q[1]*W+q[0]]=id;
-    filled+=path.length;
-    let col=Math.floor(R()*8);if(col===lastColor)col=(col+1+Math.floor(R()*7))%8;lastColor=col;
-    arrows.push({cells:path,dir,color:col});
-  }
-  return{W,H,arrows};
+/* هل طريق السهم مفتوح؟ (أي خلية مشغولة تمنعه، حتى جسمه، والخزنة المقفلة) */
+function rayFree(a,occ,W,H){
+  const h=a.cells[a.cells.length-1];let x=h[0]+a.dir[0],y=h[1]+a.dir[1];
+  while(x>=0&&y>=0&&x<W&&y<H){if(occ[y*W+x]!==-1)return false;x+=a.dir[0];y+=a.dir[1]}
+  return true;
 }
+function orient(cells){const h=cells[cells.length-1],p=cells[cells.length-2];return[h[0]-p[0],h[1]-p[1]]}
+const SAFE=-2;
+function safeCells(s){return[[s.x,s.y],[s.x+1,s.y],[s.x,s.y+1],[s.x+1,s.y+1]]}
 
-/* عمق الحل: كم جولة نحتاج لتفريغ اللوح — كلما زاد كانت المرحلة أصعب */
+/* محاكاة الحل (مع المفاتيح والخزنة) — تُرجع عدد الجولات والأسهم المفتوحة في البداية */
 function depth(g){
   const W=g.W,H=g.H,occ=new Int16Array(W*H).fill(-1);
   g.arrows.forEach((a,i)=>a.cells.forEach(q=>occ[q[1]*W+q[0]]=i));
+  let need=g.safe?g.safe.need:0;
+  if(need)for(const q of safeCells(g.safe))occ[q[1]*W+q[0]]=SAFE;
   let left=g.arrows.map((_,i)=>i),rounds=0,free0=0;
   while(left.length){
-    const ok=left.filter(i=>{const a=g.arrows[i],h=a.cells[a.cells.length-1];let x=h[0]+a.dir[0],y=h[1]+a.dir[1];
-      while(x>=0&&y>=0&&x<W&&y<H){const v=occ[y*W+x];if(v!==-1&&v!==i)return false;x+=a.dir[0];y+=a.dir[1]}return true});
+    const ok=left.filter(i=>rayFree(g.arrows[i],occ,W,H));
     if(!ok.length)return{rounds:99,free0};
     if(!rounds)free0=ok.length;
-    ok.forEach(i=>g.arrows[i].cells.forEach(q=>occ[q[1]*W+q[0]]=-1));
+    ok.forEach(i=>{g.arrows[i].cells.forEach(q=>occ[q[1]*W+q[0]]=-1);if(g.arrows[i].key&&need&&--need===0)for(const q of safeCells(g.safe))occ[q[1]*W+q[0]]=-1});
     left=left.filter(i=>!ok.includes(i));rounds++;
   }
   return{rounds,free0};
 }
+
+/* توليد لوح ممتلئ: تقسيم الشبكة إلى مسارات، ثم تعديل الاتجاهات حتى يصبح قابلًا للحل */
+function genOnce(lv,R){
+  const c=cfg(lv),W=c.cols,H=c.rows,N=W*H,occ=new Int16Array(N).fill(-1);
+  const mask=c.shape?shapeMask(W,H,c.shape):null;
+  if(mask)for(let i=0;i<N;i++)if(!mask[i])occ[i]=-3; // خارج الشكل: فارغ دائمًا
+  let safe=null;
+  if(c.safe)for(let t=0;t<60&&!safe;t++){const s={x:1+Math.floor(R()*(W-3)),y:2+Math.floor(R()*(H-5)),need:c.safe};
+    if(safeCells(s).every(q=>occ[q[1]*W+q[0]]===-1))safe=s}
+  if(safe)for(const q of safeCells(safe))occ[q[1]*W+q[0]]=SAFE;
+  const paths=[];
+  let order=[...Array(N).keys()];
+  for(let i=N-1;i>0;i--){const j=Math.floor(R()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+  // في المراحل المرسومة: خلايا حافة الشكل أولًا، وتُرسم بأسهم طويلة تحيط بالشكل كالسور
+  const edge=new Uint8Array(N);
+  if(mask){for(let i=0;i<N;i++){if(!mask[i])continue;const x=i%W,y=Math.floor(i/W);
+      for(const [dx,dy] of DIRS){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H||!mask[ny*W+nx]){edge[i]=1;break}}}
+    order=order.filter(i=>edge[i]).concat(order.filter(i=>!edge[i]))}
+  for(const st of order){
+    if(occ[st]!==-1)continue;
+    let x=st%W,y=Math.floor(st/W);
+    const onEdge=edge[st]===1;
+    const len=onEdge?Math.max(6,c.maxLen+6):2+Math.floor(Math.pow(R(),.6)*(c.maxLen-1));
+    const path=[[x,y]];const id=paths.length;occ[st]=id;
+    let d=Math.floor(R()*4);
+    for(let i=1;i<len;i++){
+      if(!onEdge&&i>1&&R()<c.turn)d=(d+(R()<.5?1:3))%4;
+      let opts=[d,(d+1)%4,(d+3)%4];if(R()<.5)[opts[1],opts[2]]=[opts[2],opts[1]];
+      if(onEdge){opts=[0,1,2,3].filter(o=>{const nx=x+DIRS[o][0],ny=y+DIRS[o][1];return nx>=0&&ny>=0&&nx<W&&ny<H&&edge[ny*W+nx]});
+        if(!opts.length)break}
+      let moved=false;
+      for(const o of opts){const nx=x+DIRS[o][0],ny=y+DIRS[o][1];
+        if(nx<0||ny<0||nx>=W||ny>=H||occ[ny*W+nx]!==-1)continue;
+        x=nx;y=ny;d=o;path.push([x,y]);occ[ny*W+nx]=id;moved=true;break}
+      if(!moved)break;
+    }
+    if(path.length===1){ // خلية يتيمة: نلحقها بطرف مسار مجاور إن أمكن
+      occ[st]=-1;
+      for(const [dx,dy] of DIRS){const nx=path[0][0]+dx,ny=path[0][1]+dy;
+        if(nx<0||ny<0||nx>=W||ny>=H)continue;const pid=occ[ny*W+nx];if(pid<0)continue;
+        const p=paths[pid],e=p[p.length-1],s=p[0];
+        if(e[0]===nx&&e[1]===ny){p.push(path[0]);occ[st]=pid;break}
+        if(s[0]===nx&&s[1]===ny){p.unshift(path[0]);occ[st]=pid;break}}
+      paths.push(null);continue;
+    }
+    paths.push(path);
+  }
+  // اتجاه عشوائي لكل سهم
+  const arrows=[];occ.fill(-1);
+  for(const p of paths){if(!p)continue;if(R()<.5)p.reverse();
+    const id=arrows.length;arrows.push({cells:p,dir:orient(p),key:false});for(const q of p)occ[q[1]*W+q[0]]=id}
+  if(safe)for(const q of safeCells(safe))occ[q[1]*W+q[0]]=SAFE;
+  const alive=arrows.map(()=>true);
+  const del=i=>{alive[i]=false;for(const q of arrows[i].cells)occ[q[1]*W+q[0]]=-1};
+  // المراحل الأولى: نحذف بعض الأسهم لتكون أسهل
+  let drop=Math.round(arrows.length*(1-c.keep));
+  while(drop-->0){const i=Math.floor(R()*arrows.length);if(alive[i])del(i)}
+  // اختيار أسهم المفاتيح
+  if(safe){const pool=arrows.map((_,i)=>i).filter(i=>alive[i]);
+    for(let k=0;k<safe.need&&pool.length;k++){const j=Math.floor(R()*pool.length);arrows[pool[j]].key=true;pool.splice(j,1)}}
+  // حل جشع: عند التوقف نقلب سهمًا عالقًا، وإن لم ينفع نحذف واحدًا
+  const sim=Int16Array.from(occ),left=new Set(arrows.map((_,i)=>i).filter(i=>alive[i]));
+  let simNeed=safe?safe.need:0;
+  const openSafe=()=>{for(const q of safeCells(safe))sim[q[1]*W+q[0]]=-1};
+  const useKey=i=>{if(arrows[i].key&&simNeed>0&&--simNeed===0)openSafe()};
+  while(left.size){
+    let prog=false;
+    for(const i of [...left])if(rayFree(arrows[i],sim,W,H)){left.delete(i);for(const q of arrows[i].cells)sim[q[1]*W+q[0]]=-1;useKey(i);prog=true}
+    if(prog)continue;
+    const stuck=[...left];for(let k=stuck.length-1;k>0;k--){const j=Math.floor(R()*(k+1));[stuck[k],stuck[j]]=[stuck[j],stuck[k]]}
+    let flipped=false;
+    for(const i of stuck){const a=arrows[i],rc=a.cells.slice().reverse(),b={cells:rc,dir:orient(rc)};
+      if(rayFree(b,sim,W,H)){a.cells=rc;a.dir=b.dir;flipped=true;break}}
+    if(flipped)continue;
+    // نقسم سهمًا عالقًا عند منعطف بحيث يصبح أحد الجزأين حرًّا، مع إبقاء الجزأين طويلين قدر الإمكان
+    let bc=null;
+    for(const i of stuck){const cs0=arrows[i].cells,n0=cs0.length;if(n0<4)continue;
+      for(let k=2;k<=n0-2;k++){const sc=Math.min(k,n0-k);if(bc&&sc<=bc.sc)continue;
+        const p1=cs0.slice(0,k),p2=cs0.slice(k);
+        const opts=[[p1,p2],[p1.slice().reverse(),p2],[p1,p2.slice().reverse()],[p1.slice().reverse(),p2.slice().reverse()]];
+        for(const [q1,q2] of opts){const t1={cells:q1,dir:orient(q1)},t2={cells:q2,dir:orient(q2)};
+          if(rayFree(t1,sim,W,H)||rayFree(t2,sim,W,H)){bc={i,sc,q1,q2};break}}}}
+    if(bc){const a=arrows[bc.i];a.cells=bc.q1;a.dir=orient(bc.q1);
+      const ni=arrows.length;arrows.push({cells:bc.q2,dir:orient(bc.q2),key:false});alive.push(true);left.add(ni);
+      for(const q of bc.q2){occ[q[1]*W+q[0]]=ni;sim[q[1]*W+q[0]]=ni}
+      continue;}
+    // وإلا نقسم أطول سهم عالق إلى سهمين بدل حذفه
+    let li=-1;for(const i of stuck)if(arrows[i].cells.length>=4&&(li<0||arrows[i].cells.length>arrows[li].cells.length))li=i;
+    if(li>=0){const a=arrows[li],L0=a.cells.length,cut=L0>=8?L0-2-Math.floor(R()*2):2+Math.floor(R()*(L0-3));
+      const p2=a.cells.slice(cut);a.cells=a.cells.slice(0,cut);a.dir=orient(a.cells);
+      if(R()<.5)p2.reverse();
+      const ni=arrows.length;arrows.push({cells:p2,dir:orient(p2),key:false});alive.push(true);left.add(ni);
+      for(const q of p2){occ[q[1]*W+q[0]]=ni;sim[q[1]*W+q[0]]=ni}
+      continue;}
+    const i=stuck[0];left.delete(i);for(const q of arrows[i].cells)sim[q[1]*W+q[0]]=-1;
+    if(arrows[i].key){safe.need--;useKey(i)}
+    del(i);
+  }
+  const out=[];let lastColor=-1;
+  arrows.forEach((a,i)=>{if(!alive[i])return;let col=Math.floor(R()*8);if(col===lastColor)col=(col+1+Math.floor(R()*7))%8;lastColor=col;out.push({cells:a.cells,dir:a.dir,color:col,key:a.key})});
+  if(safe&&safe.need<=0){safe=null;out.forEach(a=>a.key=false)}
+  return{W,H,arrows:out,safe,mask,shape:c.shape,hard:c.hard};
+}
+
 function generate(lv,seed){
-  const R=rngOf(seed),n=cfg(lv).tries;let best=null,bs=-1;
-  for(let i=0;i<n;i++){const g=genOnce(lv,R),d=depth(g),sc=d.rounds*10-d.free0/g.arrows.length*20;if(sc>bs){bs=sc;best=g}}
-  return best;
+  const c=cfg(lv),R=rngOf(seed),cands=[];
+  for(let i=0;i<c.tries;i++){const g=genOnce(lv,R),d=depth(g);
+    const inside=g.mask?g.mask.reduce((a,b)=>a+b,0):g.W*g.H,cells=g.arrows.reduce((s,a)=>s+a.cells.length,0),fill=cells/inside;
+    const avg=cells/Math.max(1,g.arrows.length);g.score=d.rounds*4+(1-d.free0/Math.max(1,g.arrows.length))*10+fill*12+avg*Math.min(lv/20,4)-(d.rounds>=99?1e4:0);cands.push(g)}
+  cands.sort((a,b)=>a.score-b.score);
+  return cands[Math.round(c.pick*(cands.length-1))];
 }
 
 /* ---------- الحالة ---------- */
 let G=null;
+if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
 const cv=$('#cv'),ctx=cv.getContext('2d'),wrap=$('#wrap');
 const L={cs:30,ox:0,oy:0,w:0,h:0};
 const todayKey=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 
 function startLevel(level,daily){
   const seed=daily?todayKey()*31+7:level*7919+101;
-  const lv=daily?24:level; // التحدي نفسه للجميع
+  const lv=daily?30:level; // التحدي نفسه للجميع
   const g=generate(lv,seed);
-  G={level,daily,W:g.W,H:g.H,hearts:3,removed:0,start:Date.now(),total:g.arrows.length,hint:-1,over:false,
+  G={level,daily,W:g.W,H:g.H,mask:g.mask,hard:!daily&&g.hard,hearts:3,removed:0,start:Date.now(),total:g.arrows.length,hint:-1,over:false,
      occ:new Int16Array(g.W*g.H).fill(-1),
      arrows:g.arrows.map((a,i)=>({...a,id:i,state:'idle',t0:0,dur:0,maxOff:0,ext:null,flash:0}))};
   for(const a of G.arrows)for(const q of a.cells)G.occ[q[1]*G.W+q[0]]=a.id;
-  $('#lvlLabel').textContent=daily?'تحدي':'المرحلة';
+  G.safe=g.safe?{x:g.safe.x,y:g.safe.y,need:g.safe.need,total:g.safe.need,open:false,openAt:0,flash:0}:null;
+  if(G.safe)for(const q of safeCells(G.safe))G.occ[q[1]*G.W+q[0]]=SAFE;
+  $('#lvlLabel').textContent=daily?'تحدي':G.hard?'صعبة':'المرحلة';
+  $('.lvlBox').classList.toggle('hard',!!G.hard);
+  $('#btnRestart').style.visibility=daily?'hidden':'';
   $('#lvlNum').textContent=daily?'اليوم':level;
   $('#lvlNum').style.fontSize=daily?'19px':'';
-  $('#tip').textContent=(!daily&&level<=2)?'اضغط على السهم ليخرج باتجاه رأسه، واحذر الاصطدام!':'';
+  let tip=(!daily&&level<=2)?'اضغط على السهم ليخرج باتجاه رأسه، واحذر الاصطدام!':'';
+  if(g.shape&&!tip)tip='مرحلة على شكل '+SHAPE_NAMES[g.shape];
+  if(G.hard&&!tip)tip='مرحلة صعبة — الفوز بها يمنحك تلميحًا إضافيًا';
+  if(G.safe&&!S.seenSafe){tip='الخزنة تسدّ الطريق: أخرج الأسهم الذهبية (المفاتيح) لتفتحها وتربح تلميحًا';S.seenSafe=true;save()}
+  $('#tip').textContent=tip;
   updateHUD();show('game');layout();dirty=true;
 }
 
@@ -328,7 +460,7 @@ function updateHUD(){
   const p=G.total?Math.round(G.removed/G.total*100):0;
   $('#pct').textContent=p+'%';$('#bar').style.width=p+'%';
   $('#hintCount').textContent=S.hints;
-  $('#btnGrid').classList.toggle('off',!S.grid);
+  $('#btnGrid').classList.toggle('off',!S.guides);
 }
 
 /* ---------- الرسم ---------- */
@@ -338,7 +470,7 @@ function layout(){
   cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   L.w=r.width;L.h=r.height;
-  if(G){const pad=14;L.cs=Math.min((r.width-pad*2)/G.W,(r.height-pad*2)/G.H,58);
+  if(G){const pad=G.W>=14?6:14;L.cs=Math.min((r.width-pad*2)/G.W,(r.height-pad*2)/G.H,58);
     L.ox=(r.width-L.cs*G.W)/2;L.oy=(r.height-L.cs*G.H)/2;}
   dirty=true;
 }
@@ -349,7 +481,7 @@ function drawArrow(a,off,color,alpha,glow){
   const ext=a.ext||a.cells,n=a.cells.length,s0=off,s1=off+n-1,cs=L.cs;
   ctx.save();ctx.globalAlpha=alpha;
   ctx.strokeStyle=color;ctx.fillStyle=color;
-  ctx.lineWidth=Math.max(2.5,cs*.13);ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.lineWidth=Math.max(2,cs*.14);ctx.lineCap='round';ctx.lineJoin='round';
   if(glow){ctx.shadowColor=color;ctx.shadowBlur=cs*.6*glow}
   ctx.beginPath();let p=P(at(ext,s0));ctx.moveTo(p[0],p[1]);
   for(let k=Math.floor(s0)+1;k<s1;k++){p=P(ext[k]);ctx.lineTo(p[0],p[1])}
@@ -360,7 +492,31 @@ function drawArrow(a,off,color,alpha,glow){
   ctx.lineTo(hd[0]-dx*back-dy*w,hd[1]-dy*back+dx*w);
   ctx.lineTo(hd[0]-dx*back+dy*w,hd[1]-dy*back-dx*w);
   ctx.closePath();ctx.fill();
+  if(a.key){ // حلقة المفتاح عند الذيل
+    const t=P(at(ext,s0)),r=cs*.24;ctx.shadowBlur=0;
+    ctx.beginPath();ctx.arc(t[0],t[1],r,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(t[0],t[1],r*.42,0,7);ctx.fill();
+  }
   ctx.restore();
+}
+
+function drawSafe(now){
+  const sf=G.safe;if(!sf)return false;
+  let k=1,al=1;
+  if(sf.open){const t=(now-sf.openAt)/450;if(t>=1)return false;k=1+t*.35;al=1-t}
+  const cs=L.cs,cx=L.ox+(sf.x+1)*cs,cy=L.oy+(sf.y+1)*cs,s=cs*1.8*k,r=cs*.32;
+  ctx.save();ctx.globalAlpha=al;ctx.translate(cx,cy);
+  const shake=sf.flash&&now>=sf.flash&&now-sf.flash<400?Math.sin((now-sf.flash)/25)*cs*.06:0;
+  ctx.translate(shake,0);
+  const gr=ctx.createLinearGradient(0,-s/2,0,s/2);gr.addColorStop(0,'#8577f2');gr.addColorStop(1,'#4c3fbf');
+  ctx.fillStyle=gr;ctx.strokeStyle='#f2b01e';ctx.lineWidth=Math.max(2,cs*.12);
+  ctx.beginPath();ctx.roundRect(-s/2,-s/2,s,s,r);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#f2b01e';for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){ctx.beginPath();ctx.arc(dx*s*.33,dy*s*.33,cs*.07,0,7);ctx.fill()}
+  ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.arc(0,0,s*.3,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='900 '+Math.round(cs*.62)+'px Tajawal,system-ui,sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(sf.open?'✓':String(sf.need),0,cs*.04);
+  ctx.restore();
+  return sf.open||!!shake;
 }
 
 function draw(now){
@@ -368,12 +524,18 @@ function draw(now){
   if(!G)return false;
   let active=false;
   const cs=getComputedStyle(document.body),dot=cs.getPropertyValue('--dot').trim(),bad=cs.getPropertyValue('--bad').trim();
-  if(S.grid){ctx.fillStyle=dot;const r=Math.max(1.6,L.cs*.055);
-    for(let y=0;y<G.H;y++)for(let x=0;x<G.W;x++){const p=P([x,y]);ctx.beginPath();ctx.arc(p[0],p[1],r,0,7);ctx.fill()}}
+  {ctx.fillStyle=dot;const r=Math.max(1.4,L.cs*.055);
+    for(let y=0;y<G.H;y++)for(let x=0;x<G.W;x++){if(G.mask&&!G.mask[y*G.W+x])continue;const p=P([x,y]);ctx.beginPath();ctx.arc(p[0],p[1],r,0,7);ctx.fill()}}
+  if(S.guides){ // خطوط الاتجاه: من رأس كل سهم حتى حافة الشاشة
+    ctx.save();ctx.strokeStyle='rgba(80,140,230,.28)';ctx.lineWidth=Math.max(1.2,L.cs*.07);ctx.beginPath();
+    for(const a of G.arrows){if(a.state!=='idle')continue;const h=P(a.cells[a.cells.length-1]),dx=a.dir[0],dy=a.dir[1];
+      ctx.moveTo(h[0]+dx*L.cs*.3,h[1]+dy*L.cs*.3);ctx.lineTo(dx>0?L.w:dx<0?0:h[0],dy>0?L.h:dy<0?0:h[1])}
+    ctx.stroke();ctx.restore()}
   const pal=PALETTES[S.theme];
+  if(drawSafe(now))active=true;
   for(const a of G.arrows){
     if(a.state==='gone')continue;
-    let off=0,alpha=1,color=pal[a.color],glow=0;
+    let off=0,alpha=1,color=a.key?'#e9a514':pal[a.color],glow=0;
     if(a.state==='moving'){const t=(now-a.t0)/a.dur;
       if(t>=1){a.state='gone';continue}
       off=a.maxOff*(t*t*.55+t*.45);alpha=t>.75?1-(t-.75)/.25:1;active=true;}
@@ -391,7 +553,7 @@ requestAnimationFrame(loop);
 /* ---------- المنطق ---------- */
 function probe(a){
   const h=a.cells[a.cells.length-1];let x=h[0]+a.dir[0],y=h[1]+a.dir[1],n=0;
-  while(x>=0&&y>=0&&x<G.W&&y<G.H){const id=G.occ[y*G.W+x];if(id!==-1&&id!==a.id)return{blocked:true,free:n,blocker:id};x+=a.dir[0];y+=a.dir[1];n++}
+  while(x>=0&&y>=0&&x<G.W&&y<G.H){const id=G.occ[y*G.W+x];if(id!==-1)return{blocked:true,free:n,blocker:id};x+=a.dir[0];y+=a.dir[1];n++}
   return{blocked:false,free:n};
 }
 function rayCells(a,count){const h=a.cells[a.cells.length-1],out=[];for(let i=1;i<=count;i++)out.push([h[0]+a.dir[0]*i,h[1]+a.dir[1]*i]);return out}
@@ -418,15 +580,18 @@ function tap(px,py){
     a.state='moving';a.t0=now;
     for(const q of a.cells)G.occ[q[1]*G.W+q[0]]=-1;
     G.removed++;if(G.hint===a.id)G.hint=-1;
+    if(a.key&&G.safe&&!G.safe.open&&--G.safe.need<=0){
+      G.safe.open=true;G.safe.openAt=now;for(const q of safeCells(G.safe))G.occ[q[1]*G.W+q[0]]=-1;
+      S.hints++;save();setTimeout(()=>{sfx('win');toast('فُتحت الخزنة! +1 تلميح 💡')},150)}
     sfx('go');buzz(12);updateHUD();
     if(G.removed===G.total){G.over=true;setTimeout(win,a.dur+150)}
   }else{
     a.ext=a.cells.concat(rayCells(a,r.free+1));
     a.maxOff=r.free+.32;a.dur=260+r.free*45;a.state='bounce';a.t0=now;
-    G.arrows[r.blocker].flash=now+a.dur*.45;
+    if(r.blocker>=0)G.arrows[r.blocker].flash=now+a.dur*.45;else if(G.safe)G.safe.flash=now+a.dur*.45;
     G.hearts--;sfx('bump');buzz([40,30,40]);updateHUD();
     $('#hearts').classList.remove('shake');void $('#hearts').offsetWidth;$('#hearts').classList.add('shake');
-    if(G.hearts<=0){G.over=true;setTimeout(()=>{sfx('lose');open('mLose')},650)}
+    if(G.hearts<=0){G.over=true;if(G.daily)endDaily(0);setTimeout(()=>{sfx('lose');showLose()},650)}
   }
   dirty=true;
 }
@@ -448,18 +613,18 @@ function win(){
   let bonus=false;
   const secs=Math.round((Date.now()-G.start)/1000);
   $('#btnWinBoard').style.display=G.daily?'':'none';
-  if(G.daily){const k=todayKey(),prev=S.daily[k];
-    S.daily[k]=Math.max(prev||0,stars);
+  if(G.daily){endDaily(stars,secs);
     $('#winTitle').textContent='أنجزت تحدي اليوم!';
     $('#winText').textContent='الوقت '+fmt(secs)+(API?' — أُرسلت نتيجتك للوحة الصدارة':'');
     $('#btnNext').textContent='تابع المراحل';
-    apiPost({type:'daily',day:k,id:S.pid,name:S.name,stars,secs,level:S.level-1,total:totalStars()});}
+  }
   else{
     const k=G.level;if(!S.stars[k]||S.stars[k]<stars)S.stars[k]=stars;
     if(G.level===S.level)S.level++;
     if(stars===3){S.hints++;bonus=true}
+    if(G.hard){S.hints++;bonus=true}
     $('#winTitle').textContent=['','لا بأس!','رائع!','ممتاز!'][stars];
-    $('#winText').textContent=bonus?'ثلاث نجوم، وحصلت على تلميح إضافي 💡':'حرّرت كل الأسهم';
+    $('#winText').textContent=G.hard?'تجاوزت مرحلة صعبة! حصلت على '+(stars===3?'تلميحين إضافيين':'تلميح إضافي')+' 💡':bonus?'ثلاث نجوم، وحصلت على تلميح إضافي 💡':'حرّرت كل الأسهم';
     $('#btnNext').textContent='المرحلة التالية';
     apiPost({type:'progress',id:S.pid,name:S.name,level:S.level-1,total:totalStars()});
   }
@@ -496,8 +661,8 @@ function applyTheme(){document.body.className=THEMES[S.theme];
 function renderHome(){
   $('#btnPlay').textContent='المرحلة '+S.level;
   $('#starCount').textContent=totalStars();
-  const d=S.daily[todayKey()];
-  $('#dailySub').textContent=d!=null?'✓ أنجزته اليوم، يمكنك إعادته':'مرحلة جديدة كل يوم';
+  const d=S.dailyTry[todayKey()];
+  $('#dailySub').textContent=d?'✓ لعبته اليوم — اضغط لعرض الترتيب':'محاولة واحدة — مرحلة جديدة كل يوم';
 }
 function renderSet(){$('#btnEditName').textContent=S.name||'لم يُسجَّل';$('#swSound').classList.toggle('on',S.sound);$('#swVib').classList.toggle('on',S.vib);applyTheme()}
 
@@ -511,7 +676,17 @@ $('#nameForm').onsubmit=e=>{e.preventDefault();
   const f=afterName;afterName=null;if(f)f()};
 $('#btnEditName').onclick=()=>{close('mSet');afterName=null;$('#nameIn').value=S.name;$('#nameErr').textContent='';open('mName')};
 $('#btnPlay').onclick=()=>needName(()=>{startLevel(S.level,false);if(!S.seenHow){S.seenHow=true;save();open('mHow')}});
-$('#btnDaily').onclick=()=>needName(()=>startLevel(0,true));
+$('#btnDaily').onclick=()=>needName(()=>{
+  if(S.dailyTry[todayKey()]){toast('لعبت تحدي اليوم، عُد غدًا لتحدٍّ جديد');openBoard('day');return}
+  open('mDaily')});
+$('#btnDailyGo').onclick=()=>{close('mDaily');const k=todayKey();
+  S.dailyTry[k]='start';save();renderHome();
+  apiPost({type:'daily',state:'start',day:k,id:S.pid,name:S.name});
+  startLevel(0,true)};
+$('#btnDailyLater').onclick=()=>close('mDaily');
+$('#btnExitStay').onclick=()=>close('mExit');
+$('#btnExitGo').onclick=()=>{close('mExit');if(G&&!G.over){G.over=true;endDaily(0)}G=null;show('home')};
+$('#btnLoseBoard').onclick=()=>{close('mLose');G=null;show('home');openBoard('day')};
 $('#btnBoard').onclick=()=>openBoard('day');
 $('#btnWinBoard').onclick=()=>{close('mWin');G=null;show('home');openBoard('day')};
 $('#btnBoardClose').onclick=()=>close('mBoard');
@@ -526,15 +701,23 @@ document.querySelectorAll('#segTheme button').forEach(b=>b.onclick=()=>{S.theme=
 let resetArm=false;
 $('#btnReset').onclick=()=>{if(!resetArm){resetArm=true;$('#btnReset').textContent='اضغط مرة أخرى للتأكيد';return}
   Object.assign(S,JSON.parse(JSON.stringify(DEF)));S.seenHow=true;save();applyTheme();close('mSet');renderHome();toast('تم مسح التقدم')};
-$('#btnBack').onclick=()=>{G=null;show('home')};
-$('#btnRestart').onclick=()=>{if(G)startLevel(G.level,G.daily)};
-$('#btnGrid').onclick=()=>{S.grid=!S.grid;save();updateHUD();dirty=true};
+$('#btnBack').onclick=()=>{if(G&&G.daily&&!G.over){open('mExit');return}G=null;show('home')};
+$('#btnRestart').onclick=()=>{if(!G)return;if(G.daily){toast('لا يمكن إعادة تحدي اليوم');return}startLevel(G.level,false)};
+$('#btnGrid').onclick=()=>{S.guides=!S.guides;save();updateHUD();dirty=true;toast(S.guides?'خطوط الاتجاه ظاهرة':'خطوط الاتجاه مخفية')};
 $('#btnTheme').onclick=()=>{S.theme=(S.theme+1)%THEMES.length;save();applyTheme();toast(['المظهر الفاتح','المظهر الليلي','المظهر الصحراوي'][S.theme])};
 $('#btnHint').onclick=hint;
 $('#btnNext').onclick=()=>{close('mWin');startLevel(S.level,false)};
 $('#btnWinHome').onclick=()=>{close('mWin');G=null;show('home')};
-$('#btnRetry').onclick=()=>{close('mLose');startLevel(G.level,G.daily)};
+$('#btnRetry').onclick=()=>{close('mLose');startLevel(G.level,false)};
 $('#btnLoseHome').onclick=()=>{close('mLose');G=null;show('home')};
+
+/* ---------- تحدي اليوم: محاولة واحدة ---------- */
+function endDaily(stars,secs){const k=todayKey();S.dailyTry[k]='done';save();boardCache.data=null;
+  apiPost({type:'daily',state:'end',day:k,id:S.pid,name:S.name,stars,secs:secs||0,level:S.level-1,total:totalStars()})}
+function showLose(){const d=G&&G.daily;
+  $('#loseTitle').textContent=d?'انتهت محاولتك اليوم':'نفدت المحاولات';
+  $('#loseText').textContent=d?'اصطدمت ثلاث مرات. ستظهر في الترتيب «لم يُكمل»، وعُد غدًا لتحدٍّ جديد.':'اصطدمت ثلاث مرات. تأمّل اتجاه الرأس قبل الضغط، وجرّب من جديد.';
+  $('#btnRetry').style.display=d?'none':'';$('#btnLoseBoard').style.display=d?'':'none';open('mLose')}
 
 /* ---------- لوحة الصدارة (Google Sheets) ---------- */
 function totalStars(){return Object.values(S.stars).reduce((a,b)=>a+b,0)}
@@ -555,9 +738,10 @@ async function openBoard(tab){
   if(!rows.length){box.innerHTML='<div class="empty">'+(tab==='day'?'لم يُنهِ أحد تحدي اليوم بعد.<br>كن الأول!':'لا يوجد لاعبون بعد.')+'</div>';return}
   box.innerHTML=rows.map((r,i)=>{
     const rk=i<3?' r'+(i+1):'',me=r.id===S.pid?' me':'';
-    const sc=tab==='day'?'<span class="st">'+'★'.repeat(+r.stars||0)+'</span> '+fmt(+r.secs)
+    const st=Math.max(0,Math.min(3,Math.round(+r.stars)||0));
+    const sc=tab==='day'?(r.done===false||!st?'لم يُكمل':'<span class="st">'+'★'.repeat(st)+'</span> '+fmt(+r.secs))
       :'م '+esc(r.level)+' · <span class="st">★</span>'+esc(r.total);
-    return '<div class="lb'+me+'"><span class="rk'+rk+'">'+(i+1)+'</span><span class="nm">'+esc(r.name)+'</span><span class="sc">'+sc+'</span></div>'}).join('');
+    return '<div class="lb'+me+'"><span class="rk'+rk+'">'+(i+1)+'</span><span class="nm">'+esc(r.name||'بدون اسم')+'</span><span class="sc">'+sc+'</span></div>'}).join('');
 }
 
 const ro=new ResizeObserver(layout);ro.observe(wrap);
