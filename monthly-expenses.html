@@ -97,6 +97,7 @@ td.n{text-align:end}
 .srow input,.srow select{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:42px;font-size:15px;width:100%}
 .srow.t{grid-template-columns:minmax(0,1fr) 120px auto}
 .x{border:0;background:none;color:var(--c-red);font-size:20px;cursor:pointer;width:40px;height:40px}
+.chk{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:4px 0 14px;font-size:15px;cursor:pointer}.chk input{width:22px;height:22px;accent-color:var(--c-red)}.chk small{flex-basis:100%;color:var(--mute);font-size:13px;padding-inline-start:32px}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 textarea{width:100%;min-height:120px;direction:ltr;font:12px monospace;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px}
 .demo{background:light-dark(#fff4d6,#3a2f12);color:var(--ink);padding:10px max(5vw,16px);font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -261,7 +262,7 @@ function title(){
   const[y,m]=cur.split('-').map(Number);
   const a=hij(HM,new Date(y,m-1,1)),b=hij(HM,new Date(y,m,0));
   $('#mtitle').innerHTML='<b>'+MN[m-1]+' '+y+'</b><span>'+esc(a===b?a:a.replace(/\s*\d+.*$/,'')+' – '+b)+'</span>';
-  $('#mnav').style.visibility=view==='settings'?'hidden':'visible';$('#mnav').style.display='';
+  $('#mnav').style.display=view==='settings'?'none':'';
   if(view==='year')$('#mtitle').innerHTML='<b>سنة '+y+'</b><span>ملخص الأشهر</span>';
   $('#demo').innerHTML=S.demo?'<div class="demo">البيانات المعروضة منقولة من لقطة ملف الإكسل (أغسطس 2023) للتجربة. <button class="btn" data-act="cleardemo">ابدأ بصفحة نظيفة</button></div>':'';
 }
@@ -317,6 +318,12 @@ function search(q){
   hits.sort(srt);const r2=x=>Math.round(x*100)/100,ex=r2(hits.filter(h=>!h.inc).reduce((s,e)=>s+e.amount,0)),ic=r2(hits.filter(h=>h.inc).reduce((s,e)=>s+e.amount,0));
   $('#qr').innerHTML='<p><b>'+hits.length+'</b> بند'+(ex?' · مصروفات <b>'+fmt(ex)+'</b>':'')+(ic?' · إيرادات <b style="color:var(--c-inc)">'+fmt(ic)+'</b>':'')+' ر.س</p><table><tbody>'+hits.slice(0,60).map(e=>'<tr><td><bdi class="n">'+esc(e.date)+'</bdi></td><td>'+esc(e.desc)+'<br><small style="color:var(--mute)">'+esc(e.lab)+'</small></td><td class="n"'+(e.inc?' style="color:var(--c-inc)"':'')+'>'+(e.inc?plus(e.amount):fmt(e.amount))+'</td></tr>').join('')+'</tbody></table>';
 }
+function tplDiff(){
+  const m=S.months[cur];if(!m)return'';
+  const T=S.settings.template,me=m.entries.filter(e=>e.cat==='commit'&&e.amount),tk=t=>t.desc+'|'+t.amount;
+  const miss=me.filter(e=>!T.some(t=>tk(t)===tk(e)));if(!miss.length)return'';
+  return'<div class="bud over" style="padding:10px 12px;border:1px solid currentColor;border-radius:10px;margin-bottom:12px;font-size:14px">التزامات '+MN[+cur.slice(5)-1]+' تختلف عن القالب في '+miss.length+' بند: '+miss.map(e=>esc(e.desc)).join('، ')+'.<div class="acts"><button class="btn" data-act="tplfrom">حدّث القالب من '+MN[+cur.slice(5)-1]+'</button></div></div>';
+}
 function settingsView(){
   const s=S.settings;
   return'<section class="band"><div class="wrap grid2">'
@@ -326,7 +333,7 @@ function settingsView(){
   +'<div class="acts"><button class="btn" data-act="additpl">+ مصدر</button><button class="btn" data-act="itplfrom">خذها من '+MN[+cur.slice(5)-1]+' '+cur.slice(0,4)+'</button></div>'
   +'<h3 style="margin-top:20px">أقسام المصروفات</h3>'+s.cats.map((c,i)=>'<div class="srow"><input data-ci="'+i+'" data-f="name" value="'+esc(c.name)+'" aria-label="اسم القسم"><input class="num" data-ci="'+i+'" data-f="budget" inputmode="decimal" placeholder="حد شهري" value="'+(c.budget||'')+'" aria-label="الحد الشهري"><select data-ci="'+i+'" data-f="color" aria-label="اللون">'+Object.entries(COLORS).map(([k,v])=>'<option value="'+k+'"'+(k===c.color?' selected':'')+'>'+v+'</option>').join('')+'</select>'+(c.fixed?'<span style="width:40px"></span>':'<button class="x" data-act="delcat" data-i="'+i+'" aria-label="حذف القسم">×</button>')+'</div>').join('')
   +'<button class="btn" data-act="addcat">+ قسم جديد</button><p class="note">الحد الشهري اختياري؛ يظهر شريط تنبيه إذا تجاوزته.</p></div>'
-  +'<div class="panel"><h3>قالب الالتزامات الثابتة</h3><p class="note" style="margin:0 0 12px">تُنسخ هذه البنود تلقائيًا عند بدء أي شهر جديد.</p>'+s.template.map((t,i)=>'<div class="srow t"><input data-ti="'+i+'" data-f="desc" value="'+esc(t.desc)+'" aria-label="البند"><input class="num" data-ti="'+i+'" data-f="amount" inputmode="decimal" value="'+t.amount+'" aria-label="المبلغ"><button class="x" data-act="deltpl" data-i="'+i+'" aria-label="حذف">×</button></div>').join('')
+  +'<div class="panel"><h3>قالب الالتزامات الثابتة</h3><p class="note" style="margin:0 0 12px">تُنسخ هذه البنود تلقائيًا عند بدء أي شهر جديد. وتقدر تضيف أو تشيل أي بند من هنا، أو من خيار «التزام ثابت» عند إضافة البند في الشهر.</p>'+tplDiff()+s.template.map((t,i)=>'<div class="srow t"><input data-ti="'+i+'" data-f="desc" value="'+esc(t.desc)+'" aria-label="البند"><input class="num" data-ti="'+i+'" data-f="amount" inputmode="decimal" value="'+t.amount+'" aria-label="المبلغ"><button class="x" data-act="deltpl" data-i="'+i+'" aria-label="حذف">×</button></div>').join('')
   +'<div class="acts"><button class="btn" data-act="addtpl">+ بند</button><button class="btn" data-act="tplfrom">خذ القالب من '+MN[+cur.slice(5)-1]+' '+cur.slice(0,4)+'</button></div>'
   +'<h3 style="margin-top:24px">النسخ الاحتياطي</h3><div class="acts"><button class="btn p" data-act="export">تنزيل نسخة</button><button class="btn" data-act="copy">نسخ البيانات</button><label class="btn" style="display:inline-flex;align-items:center">استيراد ملف<input type="file" id="imp" accept=".json,application/json" hidden></label><button class="btn" data-act="csv">تنزيل CSV للإكسل</button></div><textarea id="bk" hidden readonly></textarea>'
   +'<h3 style="margin-top:24px">حذف</h3><button class="btn d" data-act="wipe">'+(S._w?'اضغط مرة ثانية للتأكيد':'حذف كل البيانات')+'</button></div>'
@@ -337,8 +344,11 @@ function close(){$('#ov').classList.remove('on')}
 function entryForm(e,catId){
   const m=S.months[cur],isNew=!e;e=e||{cat:catId||'food',date:defDate(),amount:'',desc:''};
   const sug=[...new Set(Object.values(S.months).flatMap(x=>x.entries).map(x=>x.desc).filter(Boolean))].slice(-200);
-  modal('<h3>'+(isNew?'مصروف جديد':'تعديل البند')+'</h3><form id="ef"><label class="fl">القسم<select id="f-cat">'+S.settings.cats.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===e.cat?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label><label class="fl">البيان<input id="f-desc" list="dl" value="'+esc(e.desc)+'" autocomplete="off"><datalist id="dl">'+sug.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></label><label class="fl">المبلغ (ر.س)<input id="f-amt" class="num" inputmode="decimal" value="'+esc(e.amount)+'" required></label><label class="fl">التاريخ<input id="f-date" type="date" value="'+esc(e.date)+'" required></label><div class="acts"><button class="btn p" type="submit">حفظ</button><button class="btn" type="button" data-act="close">إلغاء</button><span class="sp"></span>'+(isNew?'':'<button class="btn d" type="button" data-act="del" data-id="'+e.id+'">حذف</button>')+'</div></form>');
+  modal('<h3>'+(isNew?'مصروف جديد':'تعديل البند')+'</h3><form id="ef"><label class="fl">القسم<select id="f-cat">'+S.settings.cats.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===e.cat?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label><label class="fl">البيان<input id="f-desc" list="dl" value="'+esc(e.desc)+'" autocomplete="off"><datalist id="dl">'+sug.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></label><label class="fl">المبلغ (ر.س)<input id="f-amt" class="num" inputmode="decimal" value="'+esc(e.amount)+'" required></label><label class="fl">التاريخ<input id="f-date" type="date" value="'+esc(e.date)+'" required></label><label class="chk" id="f-fixw"><input type="checkbox" id="f-fix"'+(isNew||S.settings.template.some(t=>t.desc===e.desc)?' checked':'')+'> التزام ثابت يتكرر كل شهر <small>يُحفظ في القالب ويُنسخ تلقائيًا للأشهر الجاية</small></label><div class="acts"><button class="btn p" type="submit">حفظ</button><button class="btn" type="button" data-act="close">إلغاء</button><span class="sp"></span>'+(isNew?'':'<button class="btn d" type="button" data-act="del" data-id="'+e.id+'">حذف</button>')+'</div></form>');
+  const fx=()=>{$('#f-fixw').style.display=$('#f-cat').value==='commit'?'':'none'};fx();$('#f-cat').onchange=fx;
   $('#ef').onsubmit=ev=>{ev.preventDefault();
+    if($('#f-cat').value==='commit'){const T=S.settings.template,nd=$('#f-desc').value.trim(),na=num($('#f-amt').value),i=T.findIndex(t=>t.desc===(isNew?nd:e.desc));
+      if($('#f-fix').checked){if(i>=0)T[i]={desc:nd,amount:na};else T.push({desc:nd,amount:na})}else if(i>=0)T.splice(i,1)}
     const o={cat:$('#f-cat').value,desc:$('#f-desc').value.trim(),amount:num($('#f-amt').value),date:$('#f-date').value||today()};
     const mm=S.months[cur];if(!mm){close();return}const t0=!isNew&&mm.entries.find(x=>x.id===e.id);if(t0)Object.assign(t0,o);else mm.entries.push({id:isNew?uid():e.id,...o});
     save();close();render();toast(isNew?'تمت الإضافة':'تم التعديل')};
