@@ -158,7 +158,8 @@ const hij=(f,d)=>{try{return f?f.format(d):''}catch(e){return''}};
 function seed(){
   const E=(cat,list)=>list.map(([date,amount,desc])=>({id:uid(),cat,date,amount,desc}));
   const commit=[['2023-08-24',6185,'قرض بنك العربي'],['2023-08-24',1000,'قرض العقاري'],['2023-08-25',1196,'فواتير الكهرباء'],['2023-08-26',1820,'فواتير الهواتف'],['2023-08-27',0,'فواتير الماء'],['2023-08-28',0,'راتب الخادمة'],['2023-08-26',1000,'وقف المسجد'],['2023-08-24',550,'مخصص امي'],['2023-08-25',1494.74,'الفيزا'],['2023-08-26',0,'هيفاء']];
-  return{v:1,demo:true,last:'2023-08',
+  const cloud=!!window.FIREBASE_CONFIG;
+  const out={v:1,demo:true,last:'2023-08',
     settings:{salary:24742,incomeTemplate:[{src:'سعود',amount:0,desc:'مساعدة شهرية'}],
       cats:[{id:'commit',name:'الالتزامات الشهرية',color:'red',fixed:true,budget:0},{id:'food',name:'مواد غذائية ومطاعم ومشروبات ومتفرقات',color:'blue',budget:0},{id:'family',name:'العائلة والمناسبات الاجتماعية',color:'ochre',budget:0},{id:'maint',name:'مصاريف الصيانة (المنزل والسيارة)',color:'slate',budget:0}],
       template:commit.map(([,amount,desc])=>({desc,amount}))},
@@ -166,6 +167,8 @@ function seed(){
       ...E('food',[['2023-08-24',1,'خبز بر'],['2023-08-24',241,'عشاء هيفاء'],['2023-08-24',53,'غداء ماك'],['2023-08-26',64,'غداء شادي'],['2023-08-26',1000,'تسجيل البقالة'],['2023-08-24',15,'الحلاق']]),
       ...E('family',[['2023-08-24',200,'سامية (بشارة)'],['2023-08-24',3000,'سلف امي']]),
       ...E('maint',[['2023-08-24',80,'بنزين ام جي']])]}}};
+  if(cloud){out.demo=false;out.months={};out.last=ymOf(new Date())}
+  return out;
 }
 function fix(o){const s=o.settings,lab=s.saudLabel||'سعود';delete s.saudLabel;
   if(!s.incomeTemplate)s.incomeTemplate=[{src:lab,amount:0,desc:'مساعدة شهرية'}];
@@ -178,7 +181,11 @@ const C={user:null,db:null,ref:null,ready:false,synced:{},syncedSet:'',status:FB
 const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const save=()=>{S.last=cur;saveLocal();if(C.ready)push()};
 const loadJS=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
-function setStatus(s){C.status=s;renderSync()}
+function setStatus(s){const g=!C.user&&(s==='signedout'||s==='error');C.status=s;if(g||s==='loading')render();else renderSync()}
+function gate(){
+  const err=C.status==='error';
+  return'<section class="band hero" style="min-height:62vh;display:grid;place-items:center;text-align:center"><div style="max-width:520px"><p class="lbl">المصروفات الشهرية</p><h2 style="font-size:clamp(30px,5vw,44px);margin:8px 0 12px;line-height:1.15">'+(err?'تعذّر الاتصال بالسحابة':'سجّل دخولك لعرض بياناتك')+'</h2><p class="sub" style="margin-bottom:24px">'+(err?'تأكد من اتصال الإنترنت ثم أعد المحاولة.':'بياناتك محفوظة في حسابك وتتزامن بين جوالك وجهازك.')+'</p><button class="btn" data-act="'+(err?'reload':'login')+'" style="background:#fff;color:#0b4f8a;border:0;font-size:17px;padding:12px 28px">'+(err?'إعادة المحاولة':'تسجيل الدخول بحساب قوقل')+'</button></div></section>';
+}
 function renderSync(){
   const el=$('#sync');if(!el)return;
   const M={local:['محلي فقط','var(--mute)','settings'],loading:['جارٍ الاتصال…','var(--c-ochre)',''],signedout:['تسجيل الدخول','var(--c-blue)','login'],synced:['متزامن','var(--c-inc)','settings'],offline:['بدون نت — يُرفع لاحقًا','var(--c-ochre)','settings'],error:['خطأ في المزامنة','var(--c-red)','settings']}[C.status];
@@ -254,13 +261,14 @@ function title(){
   const[y,m]=cur.split('-').map(Number);
   const a=hij(HM,new Date(y,m-1,1)),b=hij(HM,new Date(y,m,0));
   $('#mtitle').innerHTML='<b>'+MN[m-1]+' '+y+'</b><span>'+esc(a===b?a:a.replace(/\s*\d+.*$/,'')+' – '+b)+'</span>';
-  $('#mnav').style.visibility=view==='settings'?'hidden':'visible';
+  $('#mnav').style.visibility=view==='settings'?'hidden':'visible';$('#mnav').style.display='';
   if(view==='year')$('#mtitle').innerHTML='<b>سنة '+y+'</b><span>ملخص الأشهر</span>';
   $('#demo').innerHTML=S.demo?'<div class="demo">البيانات المعروضة منقولة من لقطة ملف الإكسل (أغسطس 2023) للتجربة. <button class="btn" data-act="cleardemo">ابدأ بصفحة نظيفة</button></div>':'';
 }
 function render(){
   title();document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
   renderSync();$('#fab').style.display=view==='month'&&S.months[cur]?'':'none';
+  if(FBC&&!C.user&&C.status!=='loading'){$('#fab').style.display='none';$('#demo').innerHTML='';$('#mnav').style.display='none';$('#app').innerHTML=gate();return}
   $('#app').innerHTML=view==='month'?monthView():view==='year'?yearView():settingsView();
 }
 const defDate=()=>cur===today().slice(0,7)?today():cur+'-01';
@@ -384,6 +392,7 @@ document.addEventListener('click',ev=>{
     if(a==='tplfrom')s.template=m.entries.filter(e=>e.cat==='commit').map(e=>({desc:e.desc,amount:e.amount}));
     else s.incomeTemplate=(m.incomes||[]).map(e=>({src:e.src,amount:e.amount,desc:e.desc}));save();render();toast('تم تحديث القالب')}
   else if(a==='login')login();
+  else if(a==='reload')location.reload();
   else if(a==='gosettings'){view='settings';render()}
   else if(a==='logout'){firebase.auth().signOut();S={v:1,demo:false,settings:s,months:{}};saveLocal();render();toast('تم تسجيل الخروج')}
   else if(a==='forcepush'){C.synced={};C.syncedSet='';push();toast('تم رفع كل البيانات')}
