@@ -96,6 +96,17 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .lb .sc{flex:0 0 auto;max-width:50%;overflow:hidden;font-weight:800;font-size:15px;color:var(--muted);white-space:nowrap;direction:ltr}
 .lb .st{color:#f2b01e;letter-spacing:-2px}
 .empty{padding:26px 10px;text-align:center;color:var(--muted);font-weight:700;line-height:1.7}
+.bigEmoji{font-size:68px;line-height:1.1;margin:-4px 0 2px;animation:bounceIn .7s cubic-bezier(.2,1.6,.4,1)}
+.cheer{margin:0 0 6px!important;color:var(--accent)!important;font-size:18px!important;font-weight:800!important}
+.stats{display:flex;justify-content:center;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.stats span{background:rgba(127,135,170,.14);border-radius:12px;padding:6px 12px;font-weight:800;font-size:15px}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+.confetti i{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
+.confetti b.emo{position:absolute;top:-50px;animation:fall linear forwards;font-weight:400}
+.confetti u{position:absolute;width:7px;height:7px;border-radius:50%;opacity:0;animation:burst 1.3s cubic-bezier(.1,.7,.3,1) forwards}
+@keyframes burst{0%{opacity:1;transform:translate(0,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(var(--x),calc(var(--y) + 40px)) scale(.4)}}
+@keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--r));opacity:.9}}
+@keyframes bounceIn{0%{transform:scale(.2) rotate(-20deg);opacity:0}60%{transform:scale(1.15) rotate(8deg);opacity:1}100%{transform:scale(1) rotate(0)}}
 .toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:14px;font-weight:700;font-size:15px;opacity:0;pointer-events:none;transition:all .25s;z-index:30;white-space:nowrap}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .shake{animation:shake .35s}
@@ -153,8 +164,11 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 
 <!-- فوز -->
 <div class="modal" id="mWin"><div class="card">
+  <div class="bigEmoji" id="winEmoji">🎉</div>
   <div class="winStars" id="winStars"></div>
   <h2 id="winTitle">أحسنت!</h2>
+  <p class="cheer" id="winCheer"></p>
+  <div class="stats" id="winStats"></div>
   <p id="winText">حرّرت كل الأسهم</p>
   <button class="bigBtn btnBlue" id="btnNext">المرحلة التالية</button>
   <button class="bigBtn btnOrange" id="btnWinBoard" style="display:none">عرض الترتيب</button>
@@ -163,6 +177,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 
 <!-- خسارة -->
 <div class="modal" id="mLose"><div class="card">
+  <div class="bigEmoji" id="loseEmoji">💪</div>
   <h2 id="loseTitle">نفدت المحاولات</h2>
   <p id="loseText">اصطدمت ثلاث مرات. تأمّل اتجاه الرأس قبل الضغط، وجرّب من جديد.</p>
   <button class="bigBtn btnOrange" id="btnRetry">إعادة المحاولة</button>
@@ -236,7 +251,7 @@ const store={get(k,d){try{const v=localStorage.getItem('fakk_'+k);return v==null
 /* ضع هنا رابط تطبيق Apps Script بعد نشره (Deploy → Web app) */
 const API='https://script.google.com/macros/s/AKfycbz8dLyhg4-Y_Qx88Bh4GQ1NRzARclKpIUC5-iTwbv7kDErW1rpT7RNXRF8FucSV3ooi9g/exec';
 
-const DEF={name:'',pid:'',level:1,hints:5,stars:{},sound:true,vib:true,theme:0,guides:false,dailyTry:{},seenHow:false,seenSafe:false};
+const DEF={name:'',pid:'',level:1,hints:5,stars:{},sound:true,vib:true,theme:0,guides:false,dailyTry:{},seenHow:false,seenSafe:false,streak:0,bestPer:0,fails:{},used:{},lastSp:[],lastFx:''};
 const S={};for(const k in DEF)S[k]=store.get(k,DEF[k]);
 const save=()=>{for(const k in S)store.set(k,S[k])};
 if(!S.pid){S.pid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);save()}
@@ -434,7 +449,7 @@ function startLevel(level,daily){
   const seed=daily?todayKey()*31+7:level*7919+101;
   const lv=daily?30:level; // التحدي نفسه للجميع
   const g=generate(lv,seed);
-  G={level,daily,W:g.W,H:g.H,mask:g.mask,hard:!daily&&g.hard,hearts:3,removed:0,start:Date.now(),total:g.arrows.length,hint:-1,over:false,
+  G={level,daily,W:g.W,H:g.H,mask:g.mask,shape:g.shape,hard:!daily&&g.hard,hearts:3,removed:0,start:Date.now(),total:g.arrows.length,hint:-1,over:false,
      occ:new Int16Array(g.W*g.H).fill(-1),
      arrows:g.arrows.map((a,i)=>({...a,id:i,state:'idle',t0:0,dur:0,maxOff:0,ext:null,flash:0}))};
   for(const a of G.arrows)for(const q of a.cells)G.occ[q[1]*G.W+q[0]]=a.id;
@@ -581,7 +596,7 @@ function tap(px,py){
     for(const q of a.cells)G.occ[q[1]*G.W+q[0]]=-1;
     G.removed++;if(G.hint===a.id)G.hint=-1;
     if(a.key&&G.safe&&!G.safe.open&&--G.safe.need<=0){
-      G.safe.open=true;G.safe.openAt=now;for(const q of safeCells(G.safe))G.occ[q[1]*G.W+q[0]]=-1;
+      G.safe.open=true;G.safeOpened=true;G.safe.openAt=now;for(const q of safeCells(G.safe))G.occ[q[1]*G.W+q[0]]=-1;
       S.hints++;save();setTimeout(()=>{sfx('win');toast('فُتحت الخزنة! +1 تلميح 💡')},150)}
     sfx('go');buzz(12);updateHUD();
     if(G.removed===G.total){G.over=true;setTimeout(win,a.dur+150)}
@@ -604,7 +619,7 @@ function hint(){
   const free=G.arrows.filter(a=>a.state==='idle'&&!probe(a).blocked);
   if(!free.length)return;
   free.sort((a,b)=>b.cells.length-a.cells.length);
-  G.hint=free[0].id;S.hints--;save();updateHUD();sfx('hint');dirty=true;
+  G.hint=free[0].id;G.hintsUsed=(G.hintsUsed||0)+1;S.hints--;save();updateHUD();sfx('hint');dirty=true;
 }
 
 function win(){
@@ -613,9 +628,14 @@ function win(){
   let bonus=false;
   const secs=Math.round((Date.now()-G.start)/1000);
   $('#btnWinBoard').style.display=G.daily?'':'none';
+  const g=cheerFor(stars,secs);
+  $('#winEmoji').textContent=g.emoji;$('#winEmoji').style.animation='none';void $('#winEmoji').offsetWidth;$('#winEmoji').style.animation='';
+  $('#winCheer').textContent=g.cheer;
+  $('#winStats').innerHTML='<span>⏱️ '+fmt(secs)+'</span><span>'+(stars===3?'🎯 بلا أخطاء':'💥 '+(3-stars)+(3-stars===1?' خطأ':' خطآن'))+'</span>'+(g.fast?'<span>⚡ سريع</span>':'');
+  celebrate(g.style,stars,g.emoji);
   if(G.daily){endDaily(stars,secs);
-    $('#winTitle').textContent='أنجزت تحدي اليوم!';
-    $('#winText').textContent='الوقت '+fmt(secs)+(API?' — أُرسلت نتيجتك للوحة الصدارة':'');
+    $('#winTitle').textContent=g.title;
+    $('#winText').textContent='أنجزت تحدي اليوم'+(API?' وأُرسلت نتيجتك للوحة الصدارة':'');
     $('#btnNext').textContent='تابع المراحل';
   }
   else{
@@ -623,8 +643,8 @@ function win(){
     if(G.level===S.level)S.level++;
     if(stars===3){S.hints++;bonus=true}
     if(G.hard){S.hints++;bonus=true}
-    $('#winTitle').textContent=['','لا بأس!','رائع!','ممتاز!'][stars];
-    $('#winText').textContent=G.hard?'تجاوزت مرحلة صعبة! حصلت على '+(stars===3?'تلميحين إضافيين':'تلميح إضافي')+' 💡':bonus?'ثلاث نجوم، وحصلت على تلميح إضافي 💡':'حرّرت كل الأسهم';
+    $('#winTitle').textContent=g.title;
+    $('#winText').textContent=G.hard?'تجاوزت مرحلة صعبة! حصلت على '+(stars===3?'تلميحين إضافيين':'تلميح إضافي')+' 💡':bonus?'ثلاث نجوم، وحصلت على تلميح إضافي 💡':g.tip;
     $('#btnNext').textContent='المرحلة التالية';
     apiPost({type:'progress',id:S.pid,name:S.name,level:S.level-1,total:totalStars()});
   }
@@ -715,9 +735,112 @@ $('#btnLoseHome').onclick=()=>{close('mLose');G=null;show('home')};
 function endDaily(stars,secs){const k=todayKey();S.dailyTry[k]='done';save();boardCache.data=null;
   apiPost({type:'daily',state:'end',day:k,id:S.pid,name:S.name,stars,secs:secs||0,level:S.level-1,total:totalStars()})}
 function showLose(){const d=G&&G.daily;
-  $('#loseTitle').textContent=d?'انتهت محاولتك اليوم':'نفدت المحاولات';
-  $('#loseText').textContent=d?'اصطدمت ثلاث مرات. ستظهر في الترتيب «لم يُكمل»، وعُد غدًا لتحدٍّ جديد.':'اصطدمت ثلاث مرات. تأمّل اتجاه الرأس قبل الضغط، وجرّب من جديد.';
+  const left=G.total-G.removed,pct=G.total?Math.round(G.removed/G.total*100):0;
+  if(!d){S.fails=S.fails||{};S.fails[G.level]=(S.fails[G.level]||0)+1}
+  S.streak=0;save();
+  const near=left<=3?'كنت على بُعد '+(left===1?'سهم واحد':left===2?'سهمين':'3 أسهم')+' فقط!':'أنجزت '+pct+'% من المرحلة';
+  const m=bagPick('lose',LOSE);
+  $('#loseEmoji').textContent=left<=3?'😮':m[0];
+  $('#loseTitle').textContent=d?'انتهت محاولتك اليوم':left<=3?'آخ! قريبة جدًا':fillT(m[1]);
+  $('#loseText').textContent=d?near+'. ستظهر في الترتيب «لم يُكمل»، وعُد غدًا لتحدٍّ جديد.':near+(m[2]==='{p}'?'':' — '+fillT(m[2]));
   $('#btnRetry').style.display=d?'none':'';$('#btnLoseBoard').style.display=d?'':'none';open('mLose')}
+
+/* ---------- عبارات التشجيع ----------
+   1) عبارة خاصة إذا حدث في المرحلة شيء يستحق الذكر (رقم قياسي، سلسلة، عودة بعد خسارة، مرحلة صعبة، شكل…)
+   2) وإلا عبارة من بنك كبير بلهجتنا، لا تتكرر حتى تُستنفد العبارات الأخرى
+   3) احتفال يتبدّل كل مرة: قصاصات، مطر إيموجي، ألعاب نارية */
+function pickOne(a){return a[Math.floor(Math.random()*a.length)]}
+const firstName=()=>{const w=(S.name||'').trim().split(/\s+/);let n=w[0]||'';if(/^(أبو|ابو|أم|ام|عبد|بو)$/.test(n)&&w[1])n+=' '+w[1];return n.length>=2?n:'بطل'};
+const BANK={
+ top:[ // بلا أخطاء وبسرعة
+  ['🏆','كفو والله!','حلّ نظيف وسريع، ولا غلطة'],['🦅','ذيب!','نظرة صقر، كل سهم بمكانه'],['⚡','برق!','خلّصتها قبل لا نرمش'],
+  ['🧠','مخ يوزن ذهب','ولا ضغطة ضايعة'],['🎯','في الصميم','دقة ميه بالميه وسرعة'],['🚀','طرت فيها طيران','الأسهم ما لحقت تتنفس'],
+  ['👑','يا سلام عليك يا {n}','أداء ملوك'],['💎','شغل ألماس','نظيف ولمّاع وسريع'],['🔥','نار يا {n}!','الأسهم تفكّ نفسها لك'],
+  ['🌪️','إعصار!','اكتسحت المرحلة اكتساح'],['🥇','الذهبية لك','أسرع وأدق ما يكون'],['😎','على راحتك وبسرعة','كأنك حافظها']],
+ clean:[ // بلا أخطاء
+  ['🌟','ما شاء الله تبارك الله','ولا خطأ واحد'],['👏','برافو يا {n}!','حلّ متقن من أوله لآخره'],['🤩','أنت رائع!','صبر ودقة، هذا هو الشغل'],
+  ['🧩','فكّيتها صح','كل سهم طلع بوقته'],['✨','فلّة!','مرحلة نظيفة تمامًا'],['🎖️','وسام الدقة','ثلاث نجوم كاملة'],
+  ['🪄','سحر!','ولا اصطدام واحد'],['🫡','احترام!','لعب رزين ومحسوب'],['🌿','هادي وواثق','وما غلطت ولا مرة'],
+  ['📐','هندسة!','قرأت اللوح صح'],['🤝','ثقة في محلها','نجوم كاملة يا {n}'],['💯','ميه ميه','ولا غلطة']],
+ good:[ // خطأ واحد
+  ['🎉','أحسنت يا {n}!','غلطة وحدة بس، قريب من الكمال'],['😄','حلوة!','زلّة صغيرة وكمّلت بثقة'],['👍','عمل رائع','المرة الجاية بلا ولا غلطة'],
+  ['🌤️','أداء قوي','والقادم أحلى'],['🙌','تمام التمام','خطأ واحد ما يأثر'],['🎈','زينة!','قربت من الثلاث نجوم'],
+  ['🏃','ماشي صح','بس هدّي شوي قبل الضغط'],['🪁','ممتاز','نجمتين وثالثة على الطريق'],['🍀','موفق','وقرّبت من الكمال']],
+ edge:[ // قلب واحد متبقي
+  ['😮‍💨','على الحافة!','بقلب واحد، أعصاب حديد'],['💪','ما استسلمت','نجحت والقلب الأخير يرجف'],['🧗','تسلّق صعب','بس وصلت القمة'],
+  ['🫀','قلب واحد يكفي','المهم النتيجة'],['😅','الحمد لله عدّت','المرة الجاية خذها بهدوء'],['🛟','نجاة!','آخر قلب أنقذك'],
+  ['🐢','الأهم إنك وصلت','تأمّل الرؤوس قبل الضغط وتسهل']]
+};
+const LOSE=[
+ ['💪','محاولة جيدة','{p}'],['🌱','لا بأس','كل محاولة تقرّبك'],['🎯','قرّبت!','{p}'],['🧭','نعيدها؟','هالمرة شغّل خطوط الاتجاه #'],
+ ['☕','خذ نفس','وارجع لها بعين جديدة'],['🧩','اللغز عنيد','بس أنت أعند'],['🔁','جولة ثانية','وتنحلّ إن شاء الله'],['🪜','خطوة خطوة','ابدأ بالأسهم اللي طريقها مفتوح']];
+
+function bagPick(key,list){ // لا تكرار حتى تُستنفد القائمة
+  S.used=S.used||{};let used=S.used[key]||[];
+  let idx=list.map((_,i)=>i).filter(i=>!used.includes(i));
+  if(!idx.length){used=used.slice(-1);idx=list.map((_,i)=>i).filter(i=>!used.includes(i))}
+  const i=pickOne(idx);used.push(i);S.used[key]=used;return list[i];
+}
+const fillT=(t,v)=>t.replace('{n}',firstName()).replace('{p}',v||'');
+
+function cheerFor(stars,secs){
+  const lv=G.level,per=secs/Math.max(1,G.total),hr=new Date().getHours();
+  S.streak=stars===3?(S.streak||0)+1:0;
+  const fails=(S.fails&&S.fails[lv])||0;
+  const rec=G.total>=10&&(!S.bestPer||per<S.bestPer);if(G.total>=10&&rec)S.bestPer=per;
+  const sp=[]; // عبارات خاصة بما حدث فعلًا
+  if(rec&&S.bestPer&&lv>5)sp.push(['⏱️','رقم قياسي جديد!','أسرع حل لك: '+per.toFixed(1)+' ثانية لكل سهم','fire','rec']);
+  if([3,5,8,12,20,30].includes(S.streak))sp.push(['🔥',S.streak+' على التوالي!',S.streak+(S.streak<=10?' مراحل متتالية':' مرحلة متتالية')+' بلا أي خطأ','fire','streak']);
+  if(fails>=1)sp.push(['🦾','عناد الأبطال','بعد '+(fails===1?'محاولة':fails===2?'محاولتين':fails+' محاولات')+' ما استسلمت وحلّيتها','confetti','comeback']);
+  if(G.hard)sp.push(['👑','هزمت المرحلة الصعبة!','الإطار الأحمر ما خوّفك يا '+firstName(),'fire','hard']);
+  if(G.shape)sp.push([{crescent:'🌙',heart:'❤️',mosque:'🕌',star:'⭐',diamond:'💠',ring:'⭕'}[G.shape],'فكّيت '+{crescent:'الهلال',heart:'القلب',mosque:'المسجد',star:'النجمة',diamond:'المعيّن',ring:'الحلقة'}[G.shape]+'!','شكل كامل تحرّر سهمًا سهمًا','rain','shape']);
+  if(G.safeOpened&&!G.hintsUsed)sp.push(['🔓','فتحت الخزنة بنفسك','بدون أي تلميح','rain','safe']);
+  if(lv%25===0&&!G.daily)sp.push(['🏅','المرحلة '+lv+'!','محطة كبيرة، ما شاء الله على الاستمرار','fire','mile']);
+  if(lv>=40&&!G.hintsUsed&&stars>=2)sp.push(['🧠','بدون ولا تلميح','مرحلة كبيرة وحليتها بعقلك','confetti','nohint']);
+  if(hr>=0&&hr<4)sp.push(['🌙','سهران وتبدع','الله يعطيك العافية، لا تنسى النوم 😄','rain','night']);
+  if(hr>=5&&hr<9)sp.push(['☕','صباح الإنجاز','بداية يوم موفقة يا '+firstName(),'rain','morning']);
+  const tier=stars===3?(per<=2.2?'top':'clean'):stars===2?'good':'edge';
+  let m;
+  // نعطي العبارة الخاصة أولوية، لكن ليس دائمًا حتى لا تتكرر هي الأخرى
+  S.wins=(S.wins||0)+1;S.spSeen=S.spSeen||{};
+  const always=['rec','streak','comeback','mile']; // أحداث نادرة تُذكر دائمًا
+  const fresh=sp.filter(x=>always.includes(x[4])||S.wins-(S.spSeen[x[4]]||-99)>=6);
+  if(fresh.length&&Math.random()<.85){m=pickOne(fresh);S.spSeen[m[4]]=S.wins}
+  else{const b=bagPick(tier,BANK[tier]);m=[b[0],fillT(b[1]),fillT(b[2]),null]}
+  const styles=['confetti','rain','fire'];let style=m[3]||pickOne(styles.filter(s=>s!==S.lastFx));S.lastFx=style;
+  if(S.fails)delete S.fails[lv];
+  return{emoji:m[0],title:m[1],cheer:m[2],fast:per<=2.2,style,tierEmoji:BANK[tier][0][0]};
+}
+
+/* ---------- الاحتفالات ---------- */
+function celebrate(style,stars,emoji){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const box=document.createElement('div');box.className='confetti';document.body.appendChild(box);
+  const cols=['#e5484d','#f08c2b','#f5b81f','#1f9d55','#3b7ddd','#8e4ec6','#d6409f'];
+  const n=stars===3?80:stars===2?45:20;
+  if(style==='rain'){ // مطر إيموجي
+    const set=[emoji,'⭐','✨',emoji,'🎉'];
+    for(let i=0;i<Math.round(n*.5);i++){const e=document.createElement('b');e.className='emo';e.textContent=set[i%set.length];
+      e.style.left=Math.random()*96+'%';e.style.fontSize=(18+Math.random()*18)+'px';
+      e.style.setProperty('--dx',(Math.random()*80-40)+'px');e.style.setProperty('--r',(Math.random()*120-60)+'deg');
+      e.style.animationDuration=(2+Math.random()*1.5)+'s';e.style.animationDelay=(Math.random()*.6)+'s';box.appendChild(e)}
+  }else if(style==='fire'){ // ألعاب نارية
+    const bursts=stars===3?4:2;
+    for(let b=0;b<bursts;b++){const cx=15+Math.random()*70,cy=12+Math.random()*35,col=cols[(b*2)%cols.length],col2=cols[(b*2+3)%cols.length];
+      for(let i=0;i<26;i++){const e=document.createElement('u');const a=i/26*Math.PI*2,d=70+Math.random()*60;
+        e.style.left=cx+'%';e.style.top=cy+'%';e.style.background=i%2?col:col2;
+        e.style.setProperty('--x',Math.cos(a)*d+'px');e.style.setProperty('--y',Math.sin(a)*d+'px');
+        e.style.animationDelay=(b*.35)+'s';box.appendChild(e)}}
+  }else{ // قصاصات
+    for(let i=0;i<n;i++){const e=document.createElement('i');
+      e.style.left=Math.random()*100+'%';e.style.background=cols[i%cols.length];
+      e.style.setProperty('--dx',(Math.random()*160-80)+'px');e.style.setProperty('--r',(Math.random()*720-360)+'deg');
+      e.style.animationDuration=(1.6+Math.random()*1.4)+'s';e.style.animationDelay=(Math.random()*.4)+'s';
+      if(Math.random()<.4){e.style.width='8px';e.style.height='8px';e.style.borderRadius='50%'}
+      box.appendChild(e)}
+  }
+  setTimeout(()=>box.remove(),4200);
+}
 
 /* ---------- لوحة الصدارة (Google Sheets) ---------- */
 function totalStars(){return Object.values(S.stars).reduce((a,b)=>a+b,0)}
