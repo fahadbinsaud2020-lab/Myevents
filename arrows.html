@@ -180,7 +180,8 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   <div class="bigEmoji" id="loseEmoji">💪</div>
   <h2 id="loseTitle">نفدت المحاولات</h2>
   <p id="loseText">اصطدمت ثلاث مرات. تأمّل اتجاه الرأس قبل الضغط، وجرّب من جديد.</p>
-  <button class="bigBtn btnOrange" id="btnRetry">إعادة المحاولة</button>
+  <button class="bigBtn btnBlue" id="btnRevive">أكمل من حيث توقفت<small id="reviveSub">مجانًا — تعود قلوبك الثلاثة ❤️</small></button>
+  <button class="ghost" id="btnRetry">ابدأ المرحلة من جديد</button>
   <button class="bigBtn btnBlue" id="btnLoseBoard" style="display:none">عرض الترتيب</button>
   <button class="ghost" id="btnLoseHome">الرئيسية</button>
 </div></div>
@@ -449,7 +450,7 @@ function startLevel(level,daily){
   const seed=daily?todayKey()*31+7:level*7919+101;
   const lv=daily?30:level; // التحدي نفسه للجميع
   const g=generate(lv,seed);
-  G={level,daily,W:g.W,H:g.H,mask:g.mask,shape:g.shape,hard:!daily&&g.hard,hearts:3,removed:0,start:Date.now(),total:g.arrows.length,hint:-1,over:false,
+  G={level,daily,W:g.W,H:g.H,mask:g.mask,shape:g.shape,hard:!daily&&g.hard,hearts:3,revives:0,removed:0,start:Date.now(),total:g.arrows.length,hint:-1,over:false,
      occ:new Int16Array(g.W*g.H).fill(-1),
      arrows:g.arrows.map((a,i)=>({...a,id:i,state:'idle',t0:0,dur:0,maxOff:0,ext:null,flash:0}))};
   for(const a of G.arrows)for(const q of a.cells)G.occ[q[1]*G.W+q[0]]=a.id;
@@ -623,7 +624,7 @@ function hint(){
 }
 
 function win(){
-  const stars=G.hearts,winS=$('#winStars');
+  const stars=G.revives?1:G.hearts,winS=$('#winStars');
   winS.innerHTML=[0,1,2].map(()=>'<svg viewBox="0 0 24 24"><path fill="#f5b81f" stroke="#e09a0c" stroke-width="1" d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.1l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z"/></svg>').join('');
   let bonus=false;
   const secs=Math.round((Date.now()-G.start)/1000);
@@ -729,6 +730,11 @@ $('#btnHint').onclick=hint;
 $('#btnNext').onclick=()=>{close('mWin');startLevel(S.level,false)};
 $('#btnWinHome').onclick=()=>{close('mWin');G=null;show('home')};
 $('#btnRetry').onclick=()=>{close('mLose');startLevel(G.level,false)};
+$('#btnRevive').onclick=()=>{if(!G||G.daily)return;
+  const cost=G.revives>0?1:0;
+  if(cost&&S.hints<cost){toast('تحتاج تلميحًا واحدًا للإكمال');return}
+  S.hints-=cost;G.revives++;G.hearts=3;G.over=false;save();updateHUD();close('mLose');
+  toast(cost?'أكملت مقابل تلميح — عادت قلوبك ❤️':'عادت قلوبك الثلاثة ❤️ أكمل!');dirty=true};
 $('#btnLoseHome').onclick=()=>{close('mLose');G=null;show('home')};
 
 /* ---------- تحدي اليوم: محاولة واحدة ---------- */
@@ -743,7 +749,12 @@ function showLose(){const d=G&&G.daily;
   $('#loseEmoji').textContent=left<=3?'😮':m[0];
   $('#loseTitle').textContent=d?'انتهت محاولتك اليوم':left<=3?'آخ! قريبة جدًا':fillT(m[1]);
   $('#loseText').textContent=d?near+'. ستظهر في الترتيب «لم يُكمل»، وعُد غدًا لتحدٍّ جديد.':near+(m[2]==='{p}'?'':' — '+fillT(m[2]));
-  $('#btnRetry').style.display=d?'none':'';$('#btnLoseBoard').style.display=d?'':'none';open('mLose')}
+  $('#btnRetry').style.display=d?'none':'';$('#btnLoseBoard').style.display=d?'':'none';
+  $('#btnRevive').style.display=d?'none':'';
+  if(!d){const cost=G.revives>0?1:0;
+    $('#reviveSub').textContent=cost?(S.hints>=1?'مقابل تلميح واحد 💡 — تعود قلوبك الثلاثة':'تحتاج تلميحًا واحدًا 💡'):'مجانًا — تعود قلوبك الثلاثة ❤️';
+    $('#btnRevive').style.opacity=cost&&S.hints<1?.5:1}
+  open('mLose')}
 
 /* ---------- عبارات التشجيع ----------
    1) عبارة خاصة إذا حدث في المرحلة شيء يستحق الذكر (رقم قياسي، سلسلة، عودة بعد خسارة، مرحلة صعبة، شكل…)
@@ -791,7 +802,8 @@ function cheerFor(stars,secs){
   const sp=[]; // عبارات خاصة بما حدث فعلًا
   if(rec&&S.bestPer&&lv>5)sp.push(['⏱️','رقم قياسي جديد!','أسرع حل لك: '+per.toFixed(1)+' ثانية لكل سهم','fire','rec']);
   if([3,5,8,12,20,30].includes(S.streak))sp.push(['🔥',S.streak+' على التوالي!',S.streak+(S.streak<=10?' مراحل متتالية':' مرحلة متتالية')+' بلا أي خطأ','fire','streak']);
-  if(fails>=1)sp.push(['🦾','عناد الأبطال','بعد '+(fails===1?'محاولة':fails===2?'محاولتين':fails+' محاولات')+' ما استسلمت وحلّيتها','confetti','comeback']);
+  if(G.revives)sp.push(['🔄','ما وقفت!','رجعت وكمّلت لين خلّصتها — أعدها بلا إنقاذ لتأخذ نجوم أكثر','confetti','revive']);
+  else if(fails>=1)sp.push(['🦾','عناد الأبطال','بعد '+(fails===1?'محاولة':fails===2?'محاولتين':fails+' محاولات')+' ما استسلمت وحلّيتها','confetti','comeback']);
   if(G.hard)sp.push(['👑','هزمت المرحلة الصعبة!','الإطار الأحمر ما خوّفك يا '+firstName(),'fire','hard']);
   if(G.shape)sp.push([{crescent:'🌙',heart:'❤️',mosque:'🕌',star:'⭐',diamond:'💠',ring:'⭕'}[G.shape],'فكّيت '+{crescent:'الهلال',heart:'القلب',mosque:'المسجد',star:'النجمة',diamond:'المعيّن',ring:'الحلقة'}[G.shape]+'!','شكل كامل تحرّر سهمًا سهمًا','rain','shape']);
   if(G.safeOpened&&!G.hintsUsed)sp.push(['🔓','فتحت الخزنة بنفسك','بدون أي تلميح','rain','safe']);
