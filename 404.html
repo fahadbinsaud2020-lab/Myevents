@@ -13,7 +13,8 @@
     'klaib-family.html':'family/klaib-family.html',
     'klaib-family-secure.html':'family/klaib-family.html',
     'family-tree.html':'family/family-tree.html',
-    'klaib-family-trees.html':'family/klaib-family-trees.html',
+    'klaib-family-trees.html':'family/klaib-family.html',
+    'family/klaib-family-trees.html':'family/klaib-family.html',
     'family-names.html':'family/family-names.html',
     'aaniyat-zawaj.html':'family/aaniyat-zawaj.html',
     'eid-rest.html':'family/eid-rest.html',
@@ -27,13 +28,14 @@
     'occasions.html':'tools/occasions.html',
     'sticker-generator.html':'tools/sticker-generator.html',
     'arrows.html':'games/arrows.html',
-    'wishtabi.html':'_archive/wishtabi.html'
+    'wishtabi.html':'https://wishtabi.github.io/'
   };
   var base='/Myevents/';
   var path=location.pathname, i=path.toLowerCase().indexOf('/myevents/');
   var rest=i>=0?path.slice(i+10):path.replace(/^\//,'');
   try{rest=decodeURIComponent(rest)}catch(e){}
   var to=MOVED[rest];
+  if(to&&/^https?:/.test(to)){location.replace(to);return;}
   location.replace(base+(to||'')+(to?location.search+location.hash:''));
 })();
 </script>

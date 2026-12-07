@@ -74,7 +74,6 @@ const SECTIONS=[
  {t:'العائلة',items:[
   ['family/klaib-family.html','عائلة كليب بن عور','موقع العائلة: الفروع والأشجار والأخبار','🏡','#e6f0e9'],
   ['family/family-tree.html','شجرة العائلة','الشجرة الكبيرة مع المزامنة','🌳','#e3efe2'],
-  ['family/klaib-family-trees.html','أشجار الفروع','عرض أشجار فروع العائلة','🌿','#eaf3e3'],
   ['family/family-names.html','أسماء العائلة','إضافة وتعديل بيانات أفراد العائلة','📇','#efeadf'],
   ['family/aaniyat-zawaj.html','عانيات الزواج','سجل عانيات زواجات الأبناء','💍','#f6e9e4'],
   ['family/eid-rest.html','استراحات الأعياد','تكاليف الاستراحات وقطة الفروع','🕌','#e7ecf6']]},
@@ -88,6 +87,8 @@ const SECTIONS=[
   ['tools/zamakan.html','زَمكان','حاسبة العمر بالتقويمين الهجري والميلادي','⏳','#f4ecdc'],
   ['tools/occasions.html','المناسبات والأحداث','تقويم المناسبات العائلية','🗓️','#e6ecf5'],
   ['tools/sticker-generator.html','مولّد الملصقات','ملصقات الوقف للطباعة','🏷️','#efe7dd']]},
+ {t:'مشاريع',items:[
+  ['https://wishtabi.github.io/','وش تبي','طلبات الخدمات من محلات الحي','🛒','#e4f1ec']]},
  {t:'ألعاب',items:[
   ['games/arrows.html','فكّ الأسهم','لعبة ألغاز الأسهم وتحدي اليوم','🏹','#ece6f7']]}
 ];
@@ -105,7 +106,7 @@ $('#hello').textContent=h<5?'سهرة موفقة 🌙':h<12?'صباح الخير
 const all=SECTIONS.flatMap(s=>s.items);
 let rec=[];try{rec=JSON.parse(localStorage.getItem('adawati_recent')||'[]')}catch(e){}
 $('#recent').innerHTML=rec.map(p=>all.find(i=>i[0]===p)).filter(Boolean).slice(0,4).map(i=>`<a href="${i[0]}">${i[3]} ${esc(i[1])}</a>`).join('');
-document.addEventListener('click',e=>{const a=e.target.closest('a[href$=".html"]');if(!a)return;
+document.addEventListener('click',e=>{const a=e.target.closest('a.tool,#recent a');if(!a)return;
   const p=a.getAttribute('href');rec=[p,...rec.filter(x=>x!==p)].slice(0,6);
   try{localStorage.setItem('adawati_recent',JSON.stringify(rec))}catch(e){}});
 
