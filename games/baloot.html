@@ -229,6 +229,9 @@ input{font:inherit}
     <div class="seg" id="segPhr"><button data-v="1">مع العبارات</button><button data-v="0">النتيجة فقط</button></div>
     <div class="lbl">سرعة القراءة</div>
     <div class="seg" id="segRate"><button data-v="0.85">هادئة</button><button data-v="1">عادية</button><button data-v="1.2">سريعة</button></div>
+    <div class="lbl">صوت القارئ</div>
+    <select class="field" id="voiceSel"></select>
+    <div id="voiceWarn" style="display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(228,106,95,.12);border:1px solid rgba(228,106,95,.4);font-size:14px;color:#ffd2cc;line-height:1.7">جوالك ما فيه صوت عربي، عشان كذا ينطق الكلام غلط. ثبّت محرك نطق يدعم العربية (مثل «خدمات الكلام من Google» أو محرك نطق عربي من متجر التطبيقات)، وخلّه المحرك الافتراضي من إعدادات الجوال ← تحويل النص إلى كلام، وبعدها ارجع هنا واختر الصوت العربي.</div>
     <button class="btn ghost big" id="testVoice" style="margin-top:12px">🔊 تجربة الصوت</button>
     <div class="lbl">الاهتزاز عند الحفظ</div>
     <div class="seg" id="segVib"><button data-v="1">مفعّل</button><button data-v="0">متوقف</button></div>
@@ -366,7 +369,7 @@ const PJ=[['sra','سرا'],['f50','خمسين'],['m100','مية'],['m400','أر�
 const MULT={hokm:[[1,'عادي'],[2,'دبل'],[3,'ثري'],[4,'فور'],[5,'قهوة']],sun:[[1,'عادي'],[2,'دبل']]};
 const MNAME={2:'دبل',3:'ثري',4:'فور',5:'قهوة'};
 
-function defaults(){return{settings:{target:152,useNames:false,vib:true,sound:true,phrases:true,rate:1},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
+function defaults(){return{settings:{target:152,useNames:false,vib:true,sound:true,phrases:true,rate:0.95,voice:''},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
 function newGame(dealer){return{id:Date.now(),start:Date.now(),rounds:[],dealer:dealer,over:false,winner:null}}
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -598,11 +601,18 @@ const PH={
   win:['عشت يا بطل','كفو والله','يا سلام عليكم','هذا اللعب ولا بلاش','ما عليكم زود','شغل نظيف','الله يعطيكم العافية، لعب رجال'],
   lose:['شد حيلك يا الذيب','لا تشيلون هم، الجاية لكم','الصكة طويلة، اصبروا','شدوا حيلكم يا رياجيل','عادي، الشوط ما خلص']
 };
+const ONES=['صفر','واحد','اثنين','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة','عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'];
+const TENS=['','','عشرين','ثلاثين','أربعين','خمسين','ستين','سبعين','ثمانين','تسعين'];
+const HUND=['','مية','ميتين','ثلاثمية','أربعمية','خمسمية','ستمية','سبعمية','ثمانمية','تسعمية'];
+function nw(n){n=Math.round(+n)||0;if(n<0)return 'سالب '+nw(-n);if(n>=1000)return String(n);
+  const h=Math.floor(n/100),r=n%100,parts=[];if(h)parts.push(HUND[h]);
+  if(r){if(r<20)parts.push(ONES[r]);else{const o=r%10,t=Math.floor(r/10);parts.push(o?`${ONES[o]} و${TENS[t]}`:TENS[t])}}
+  return parts.length?parts.join(' و'):ONES[0];}
 const plain=()=>!S.settings.useNames;
 const lam=k=>plain()?(k==='a'?'لنا':'لهم'):'لـ '+teamLabel(k);
 const tx={
   hundred:k=>plain()?(k==='a'?['طلعنا برا المية، شد حيل يا الذيب','ترا الرياجيل طلعوا برا المية']:['ترا الرياجيل طلعوا برا المية، انتبهوا لهم','هم طلعوا برا المية، شدوا حيلكم']):[`ترا الرياجيل طلعوا برا المية، ${teamLabel(k)} فوق المية`],
-  near:(k,n)=>plain()?(k==='a'?[`قربنا، باقي لنا ${n}`,`شد حيلك يا الذيب، باقي لنا ${n} ونصكّها`]:[`انتبهوا، باقي لهم ${n}`,`هم على وشك يصكّون، باقي لهم ${n}`]):[`${teamLabel(k)} قربوا، باقي لهم ${n}`],
+  near:(k,n)=>(n=nw(n),0)||plain()?(k==='a'?[`قربنا، باقي لنا ${n}`,`شد حيلك يا الذيب، باقي لنا ${n} ونصكّها`]:[`انتبهوا، باقي لهم ${n}`,`هم على وشك يصكّون، باقي لهم ${n}`]):[`${teamLabel(k)} قربوا، باقي لهم ${n}`],
   kaboot:k=>plain()?(k==='a'?['كبوت! ما خلّينا لهم شي، عشت يا بطل','كبوت يا سلام، كفو والله']:['كبوت علينا! الله يعين','كبوت لهم، شدوا حيلكم']):[`كبوت! ${teamLabel(k)} ما خلّوا لهم شي`],
   khas:k=>[`خسرانة! والنقاط كلها ${lam(k)}`,'خسرانة، المشتري طاح'],
   dbl:k=>[`المضاعفة والجولة كاملة ${lam(k)}`],
@@ -610,7 +620,8 @@ const tx={
   champ:k=>plain()?(k==='a'?['انتهت الصكة! والفوز لنا، عشت يا بطل','صكّيناها! كفو والله']:['انتهت الصكة! والفوز لهم، والجاية لنا إن شاء الله','صكّوها علينا، الله يعوّض في الجاية']):[`انتهت الصكة! الفوز لـ ${teamLabel(k)}. مبروك، عشت يا بطل`,`صكّوها! ${teamLabel(k)} فازوا بالصكة، كفو والله`]
 };
 let arVoice=null,lastSay='';
-function loadVoices(){try{const v=speechSynthesis.getVoices();arVoice=v.find(x=>/^ar[-_]SA/i.test(x.lang))||v.find(x=>/^ar/i.test(x.lang))||null}catch(e){}}
+let allVoices=[];
+function loadVoices(){try{allVoices=speechSynthesis.getVoices()||[];const want=S.settings.voice&&allVoices.find(x=>x.voiceURI===S.settings.voice);arVoice=want||allVoices.find(x=>/^ar[-_]SA/i.test(x.lang))||allVoices.find(x=>/^ar/i.test(x.lang))||null;if($('#v-set').classList.contains('on'))renderVoices()}catch(e){}}
 if('speechSynthesis' in window){loadVoices();try{speechSynthesis.onvoiceschanged=loadVoices}catch(e){}}
 function chime(){
   try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ac=chime.ac||(chime.ac=new C());
@@ -621,13 +632,13 @@ function chime(){
 function say(text,force){
   if(!force&&!S.settings.sound)return;lastSay=text;
   if(!('speechSynthesis' in window)){toast('المتصفح لا يدعم القراءة الصوتية');return}
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';if(arVoice)u.voice=arVoice;u.rate=S.settings.rate||1;u.pitch=1;speechSynthesis.speak(u)}catch(e){}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=arVoice?arVoice.lang:'ar-SA';if(arVoice)u.voice=arVoice;u.rate=S.settings.rate||1;u.pitch=1;speechSynthesis.speak(u)}catch(e){}
 }
 function announce(r,before){
   if(!S.settings.sound)return;chime();
   const g=S.game,t=totals(),T=S.settings.target,A=teamLabel('a'),B=teamLabel('b');
-  if(g.over){const w=g.winner;setTimeout(()=>say(`${pick(tx.champ(w))}. النتيجة النهائية: ${teamLabel(w)} ${t[w]}، و${teamLabel(other(w))} ${t[other(w)]}`),350);return}
-  let s=`${A} ${r.a}، ${B} ${r.b}. المجموع: ${A} ${t.a}، ${B} ${t.b}.`;
+  if(g.over){const w=g.winner;setTimeout(()=>say(`${pick(tx.champ(w))}. النتيجة النهائية: ${teamLabel(w)} ${nw(t[w])}، و${teamLabel(other(w))} ${nw(t[other(w)])}`),350);return}
+  let s=`${A} ${nw(r.a)}، ${B} ${nw(r.b)}. المجموع: ${A} ${nw(t.a)}، ${B} ${nw(t.b)}.`;
   if(S.settings.phrases){
     const rw=r.a>r.b?'a':r.b>r.a?'b':null,lw=rw?other(rw):null;let p='';
     if(r.tags.includes('كبوت')&&rw)p=pick(tx.kaboot(rw));
@@ -748,14 +759,21 @@ function renderSet(){
   $('#segVib').innerHTML=segHTML([['1','مفعّل'],['0','متوقف']],S.settings.vib?'1':'0');
   $('#segSound').innerHTML=segHTML([['1','مفعّل'],['0','متوقف']],S.settings.sound?'1':'0');
   $('#segPhr').innerHTML=segHTML([['1','مع العبارات'],['0','النتيجة فقط']],S.settings.phrases?'1':'0');
+  loadVoices();renderVoices();
   $('#segRate').innerHTML=segHTML([['0.85','هادئة'],['1','عادية'],['1.2','سريعة']],String(S.settings.rate||1));
 }
 $('#segNames').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.useNames=b.dataset.v==='1';save();renderSet()};
 $('#segSound').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.sound=b.dataset.v==='1';save();renderSet()};
 $('#segPhr').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.phrases=b.dataset.v==='1';save();renderSet()};
-$('#segRate').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.rate=+b.dataset.v;save();renderSet();say('لنا عشرين، لهم ستة. شد حيلك يا الذيب',true)};
-$('#testVoice').onclick=()=>{loadVoices();chime();setTimeout(()=>say(`${teamLabel('a')} ستة وثلاثين، ${teamLabel('b')} عشرين. عشت يا بطل`,true),300);
-  setTimeout(()=>{if(!arVoice)toast('إذا ما سمعت صوت عربي: ثبّت اللغة العربية في محرك تحويل النص إلى كلام بالجوال')},900)};
+$('#segRate').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.rate=+b.dataset.v;save();renderSet();say(`لنا ${nw(20)}، لهم ${nw(6)}. شد حيلك يا الذيب`,true)};
+$('#testVoice').onclick=()=>{loadVoices();chime();setTimeout(()=>say(`${teamLabel('a')} ${nw(20)}، ${teamLabel('b')} ${nw(6)}. المجموع: ${teamLabel('a')} ${nw(105)}، ${teamLabel('b')} ${nw(36)}. ترا الرياجيل طلعوا برا المية`,true),300)};
+function renderVoices(){
+  const sel=$('#voiceSel');if(!sel)return;
+  const ar=allVoices.filter(v=>/^ar/i.test(v.lang)),rest=allVoices.filter(v=>!/^ar/i.test(v.lang));
+  sel.innerHTML=(ar.length?'':'<option value="">— لا يوجد صوت عربي —</option>')+[...ar,...rest].map(v=>`<option value="${esc(v.voiceURI)}" ${arVoice&&arVoice.voiceURI===v.voiceURI?'selected':''}>${/^ar/i.test(v.lang)?'★ ':''}${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+  $('#voiceWarn').style.display=ar.length?'none':'';
+}
+$('#voiceSel').onchange=e=>{S.settings.voice=e.target.value;save();loadVoices();say(`${teamLabel('a')} ${nw(36)}، ${teamLabel('b')} ${nw(20)}`,true)};
 $('#segVib').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.vib=b.dataset.v==='1';save();renderSet()};
 $('#segTarget').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.v==='152'){S.settings.target=152;save();renderSet()}
