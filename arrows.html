@@ -556,9 +556,11 @@ function draw(now){
       if(t>=1){a.state='gone';continue}
       off=a.maxOff*(t*t*.55+t*.45);alpha=t>.75?1-(t-.75)/.25:1;active=true;}
     else if(a.state==='bounce'){const t=(now-a.t0)/a.dur;
-      if(t>=1){a.state='idle';a.ext=null}else{off=a.maxOff*Math.sin(t*Math.PI);color=bad;active=true}}
+      if(t>=1){a.state='idle';a.ext=null;if(a.waiting)setTimeout(releaseWaiting,0)}else{off=a.maxOff*Math.sin(t*Math.PI);color=bad;active=true}}
     if(a.flash&&now>=a.flash&&now-a.flash<600){if(Math.floor((now-a.flash)/120)%2===0)color=bad;active=true}
     if(G.hint===a.id){glow=.6+.4*Math.sin(now/180);active=true}
+    if(a.waiting&&a.state==='idle'){alpha=.72+.28*Math.sin(now/220);active=true}
+    if(a.born&&now<a.born+400){const t=Math.max(0,(now-a.born)/400);if(now<a.born)continue;alpha*=t;glow=Math.max(glow,1-t);active=true}
     drawArrow(a,off,color,alpha,glow);
   }
   return active;
@@ -589,27 +591,75 @@ function pick(px,py){
 function tap(px,py){
   if(!G||G.over)return;
   const a=pick(px,py);if(!a)return;
-  const now=performance.now(),r=probe(a),n=a.cells.length;
-  if(!r.blocked){
-    a.ext=a.cells.concat(rayCells(a,r.free+n+3));
-    a.maxOff=r.free+n+1;a.dur=Math.min(260+a.maxOff*32,900);
-    a.state='moving';a.t0=now;
-    for(const q of a.cells)G.occ[q[1]*G.W+q[0]]=-1;
-    G.removed++;if(G.hint===a.id)G.hint=-1;
-    if(a.key&&G.safe&&!G.safe.open&&--G.safe.need<=0){
-      G.safe.open=true;G.safeOpened=true;G.safe.openAt=now;for(const q of safeCells(G.safe))G.occ[q[1]*G.W+q[0]]=-1;
-      S.hints++;save();setTimeout(()=>{sfx('win');toast('فُتحت الخزنة! +1 تلميح 💡')},150)}
-    sfx('go');buzz(12);updateHUD();
-    if(G.removed===G.total){G.over=true;setTimeout(win,a.dur+150)}
-  }else{
+  const now=performance.now(),r=probe(a);
+  if(!r.blocked){launch(a,now);sfx('go');buzz(12)}
+  else{
     a.ext=a.cells.concat(rayCells(a,r.free+1));
     a.maxOff=r.free+.32;a.dur=260+r.free*45;a.state='bounce';a.t0=now;
+    a.waiting=true; // يحفظ رغبته في الخروج: ينطلق وحده متى انفتح طريقه
     if(r.blocker>=0)G.arrows[r.blocker].flash=now+a.dur*.45;else if(G.safe)G.safe.flash=now+a.dur*.45;
     G.hearts--;sfx('bump');buzz([40,30,40]);updateHUD();
     $('#hearts').classList.remove('shake');void $('#hearts').offsetWidth;$('#hearts').classList.add('shake');
     if(G.hearts<=0){G.over=true;if(G.daily)endDaily(0);setTimeout(()=>{sfx('lose');showLose()},650)}
   }
   dirty=true;
+}
+
+/* إطلاق سهم طريقه مفتوح */
+function launch(a,now){
+  const r=probe(a),n=a.cells.length;
+  a.ext=a.cells.concat(rayCells(a,r.free+n+3));
+  a.maxOff=r.free+n+1;a.dur=Math.min(260+a.maxOff*32,900);
+  a.state='moving';a.t0=now;a.waiting=false;
+  for(const q of a.cells)G.occ[q[1]*G.W+q[0]]=-1;
+  G.removed++;if(G.hint===a.id)G.hint=-1;
+  if(a.key&&G.safe&&!G.safe.open&&--G.safe.need<=0)openSafe(now);
+  updateHUD();dirty=true;
+  if(G.removed===G.total){G.over=true;setTimeout(win,a.dur+150);return}
+  setTimeout(releaseWaiting,a.dur*.55);
+}
+
+/* الأسهم التي اصطدمت سابقًا: إذا انفتح طريقها تنطلق تلقائيًا (وقد تتسلسل) */
+function releaseWaiting(){
+  if(!G||G.over)return;
+  const now=performance.now();let k=0;
+  for(const w of G.arrows){
+    if(w.state!=='idle'||!w.waiting||probe(w).blocked)continue;
+    setTimeout(()=>{if(G&&!G.over&&w.state==='idle'&&!probe(w).blocked){launch(w,performance.now());sfx('auto')}},k++*140);
+  }
+}
+
+/* فتح الخزنة: يظهر مكانها أسهم جديدة، بشرط أن يبقى اللوح قابلًا للحل */
+function openSafe(now){
+  const sf=G.safe;sf.open=true;G.safeOpened=true;sf.openAt=now;
+  const C=safeCells(sf);for(const q of C)G.occ[q[1]*G.W+q[0]]=-1;
+  const [tl,tr,bl,br]=C; // أعلى يسار، أعلى يمين، أسفل يسار، أسفل يمين
+  const R=(p,q)=>[p,q];
+  const sets=[
+    [[tl,tr],[br,bl]],[[tr,tl],[bl,br]],          // سهمان أفقيان متعاكسان
+    [[tl,bl],[br,tr]],[[bl,tl],[tr,br]],          // سهمان عموديان متعاكسان
+    [[bl,tl,tr,br]],[[tr,br,bl,tl]],[[br,bl,tl,tr]],[[tl,tr,br,bl]], // سهم ملتف
+    [[tl,tr],[bl,br]],[[tr,tl],[br,bl]],[[bl,tl],[br,tr]],[[tl,bl],[tr,br]]];
+  for(let i=sets.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[sets[i],sets[j]]=[sets[j],sets[i]]}
+  let chosen=null;
+  for(const set of sets){const extra=set.map(c=>({cells:c,dir:orient(c)}));if(stillSolvable(extra)){chosen=extra;break}}
+  if(chosen){
+    let col=Math.floor(Math.random()*8);
+    for(const e of chosen){const id=G.arrows.length;
+      G.arrows.push({cells:e.cells,dir:e.dir,color:col,key:false,id,state:'idle',t0:0,dur:0,maxOff:0,ext:null,flash:0,born:now+350});
+      col=(col+3)%8;for(const q of e.cells)G.occ[q[1]*G.W+q[0]]=id}
+    G.total+=chosen.length;
+  }
+  S.hints++;save();
+  setTimeout(()=>{sfx('win');toast(chosen?'فُتحت الخزنة! خرجت منها أسهم جديدة — و+1 تلميح 💡':'فُتحت الخزنة! +1 تلميح 💡')},150);
+}
+function stillSolvable(extra){
+  const W=G.W,H=G.H,occ=Int16Array.from(G.occ),list=G.arrows.filter(a=>a.state==='idle'||a.state==='bounce').map(a=>({cells:a.cells,dir:a.dir}));
+  for(const e of extra){list.push(e);for(const q of e.cells)occ[q[1]*W+q[0]]=999}
+  let left=list.slice();
+  while(left.length){const ok=left.filter(a=>rayFree(a,occ,W,H));if(!ok.length)return false;
+    for(const a of ok)for(const q of a.cells)occ[q[1]*W+q[0]]=-1;left=left.filter(a=>!ok.includes(a))}
+  return true;
 }
 cv.addEventListener('pointerdown',e=>{e.preventDefault();const r=cv.getBoundingClientRect();tap(e.clientX-r.left,e.clientY-r.top)});
 
@@ -666,6 +716,7 @@ function sfx(k){if(!S.sound)return;
   if(k==='go')tone(380,980,.18,'triangle',.13);
   else if(k==='bump')tone(170,60,.22,'square',.07);
   else if(k==='hint')tone(880,1320,.15,'sine',.1);
+  else if(k==='auto')tone(520,1200,.16,'triangle',.11);
   else if(k==='win')[523,659,784,1047].forEach((f,i)=>tone(f,f*1.01,.22,'triangle',.12,i*.11));
   else if(k==='lose')[392,330,262].forEach((f,i)=>tone(f,f*.98,.25,'sine',.12,i*.15));
 }
