@@ -252,6 +252,7 @@ input{font:inherit}
 .sheet.on{transform:none}
 .sbody{overflow-y:auto;padding:6px 16px 10px;overscroll-behavior:contain}
 .grab{width:44px;height:5px;border-radius:5px;background:var(--line);margin:9px auto 4px}
+.sbody .lbl{margin-top:10px}
 .shead{display:flex;justify-content:space-between;align-items:center;padding:4px 16px 6px}
 .shead b{font-family:'Reem Kufi';font-size:20px;color:var(--gold2)}
 .x{width:40px;height:40px;border-radius:12px;background:var(--card);font-size:18px}
@@ -260,13 +261,20 @@ input{font:inherit}
 .inb.b{--c:var(--B)}
 .inb.on{border-color:var(--c);box-shadow:0 0 18px -6px var(--c)}
 .inb span{font-size:13px;color:var(--c);font-weight:800;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.inb .v{font-size:40px;font-weight:900;min-height:52px;line-height:1.3}
+.inb .v{font-size:38px;font-weight:900;min-height:48px;line-height:1.25}
 .inb .v.ph{color:rgba(255,255,255,.2)}
-.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px;direction:ltr}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px;direction:ltr}
 .keys button{min-height:50px;border-radius:13px;background:rgba(255,255,255,.08);font-size:22px;font-weight:800;border:1px solid rgba(255,255,255,.06)}
 .keys button:active{background:rgba(217,178,95,.3)}
 .keys .fn{font-size:15px;color:var(--gold2)}
-.kab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.kab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.topRow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px;margin-top:2px}
+.cap{font-size:12px;color:var(--muted);font-weight:700;margin:0 2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap small{font-weight:500;opacity:.8}
+.topRow .seg button{min-height:40px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.xbtn{width:100%;min-height:42px;margin:10px 0 2px;border-radius:12px;border:1px dashed var(--line);color:var(--gold2);font-weight:800;font-size:14px;padding:6px 10px}
+.xbtn.has{border-style:solid;border-color:var(--gold);background:rgba(217,178,95,.12)}
+.team{cursor:pointer}
 .kab button{min-height:44px;border-radius:12px;border:1px dashed var(--line);font-weight:800;color:var(--muted)}
 .kab button.on{border-style:solid;border-color:var(--red);color:#ffc9c2;background:rgba(228,106,95,.16)}
 .pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -308,22 +316,22 @@ input{font:inherit}
   <div class="grab"></div>
   <div class="shead"><b id="sTitle">جولة جديدة</b><button class="x" id="sClose">✕</button></div>
   <div class="sbody">
-    <div class="seg" id="segEntry"><button data-v="auto">حساب تلقائي</button><button data-v="direct">إدخال مباشر</button></div>
-    <div id="autoBox">
-      <div class="lbl">نوع اللعب</div>
-      <div class="seg" id="segMode"><button data-v="hokm">حكم</button><button data-v="sun">صن</button></div>
-      <div class="lbl">المشتري</div>
-      <div class="seg" id="segBuyer"></div>
-      <div class="lbl"><span>نقاط الأكلات</span><span id="totHint"></span></div>
-      <div class="duo" id="trickBoxes"></div>
+    <div class="topRow">
+      <div><div class="cap">نوع اللعب</div><div class="seg" id="segMode"></div></div>
+      <div><div class="cap">المشتري <small>(اختياري — لحساب الخسرانة)</small></div><div class="seg" id="segBuyer"></div></div>
+    </div>
+    <div class="lbl"><span>اكتب نقاط فريق والثاني يتكمّل لحاله</span><span id="totHint"></span></div>
+    <div class="duo" id="trickBoxes"></div>
+    <button class="xbtn" id="xBtn"></button>
+    <div id="keysWrap"><div class="keys" id="keys"></div></div>
+    <div id="extraBox">
+      <div class="lbl">الكبوت</div>
       <div class="kab" id="kabBox"></div>
       <div class="lbl">المشاريع</div>
       <div class="pgrid" id="projGrid"></div>
       <div class="lbl">المضاعفة</div>
       <div class="seg" id="segMult"></div>
     </div>
-    <div id="directBox"><div class="lbl">اكتب نقاط كل فريق مباشرة</div><div class="duo" id="directBoxes"></div></div>
-    <div class="keys" id="keys"></div>
   </div>
   <div class="sfoot">
     <div class="prev" id="prev"></div>
@@ -456,30 +464,36 @@ $('#roundList').onclick=async e=>{
 /* ---------- round sheet ---------- */
 let R;
 const blankProj=()=>({sra:0,f50:0,m100:0,m400:0,bel:0});
-function freshR(){return{entry:'auto',mode:'hokm',buyer:'a',focus:'a',tricks:{a:'',b:''},kaboot:null,proj:{a:blankProj(),b:blankProj()},mult:1,direct:{a:'',b:''},edit:null}}
-function openSheet(edit=null){
-  R=edit!=null&&S.game.rounds[edit].input?JSON.parse(JSON.stringify(S.game.rounds[edit].input)):freshR();
+function freshR(focus){return{mode:'hokm',buyer:null,focus:focus||'a',tricks:{a:'',b:''},manual:{a:false,b:false},kaboot:null,proj:{a:blankProj(),b:blankProj()},mult:1,panel:'keys',edit:null}}
+function openSheet(edit=null,focus){
+  if(edit!=null){
+    const r=S.game.rounds[edit],inp=r.input;
+    if(inp&&inp.entry!=='direct'&&inp.tricks){R=JSON.parse(JSON.stringify(inp));R.manual=R.manual||{a:false,b:false};R.buyer=R.buyer??null}
+    else{R=freshR();const d=inp&&inp.direct?inp.direct:{a:String(r.a),b:String(r.b)};R.tricks={a:d.a,b:d.b};R.manual={a:true,b:true}}
+    R.panel='keys';R.focus='a';
+  }else R=freshR(focus);
   R.edit=edit;
-  if(edit!=null&&!S.game.rounds[edit].input){R.entry='direct';R.direct={a:String(S.game.rounds[edit].a),b:String(S.game.rounds[edit].b)}}
   $('#sTitle').textContent=edit==null?`الجولة ${S.game.rounds.length+1}`:`تعديل الجولة ${edit+1}`;
   renderSheet();$('#back').classList.add('on');$('#sheet').classList.add('on');
 }
 function closeSheet(){$('#back').classList.remove('on');$('#sheet').classList.remove('on')}
 $('#addRound').onclick=()=>openSheet();$('#sClose').onclick=closeSheet;$('#back').onclick=closeSheet;
+$$('.team').forEach(el=>el.addEventListener('click',()=>{if(!S.game.over)openSheet(null,el.dataset.t)}));
 
 function segHTML(items,cur){return items.map(([v,t])=>`<button data-v="${v}" class="${String(v)===String(cur)?'on':''}">${esc(t)}</button>`).join('')}
+function extrasSummary(){
+  const x=[];if(R.kaboot)x.push('كبوت');
+  ['a','b'].forEach(k=>{const p=R.proj[k];PJ.forEach(([id,nm])=>{if(p[id]&&(id!=='m400'||R.mode==='sun')&&(id!=='bel'||R.mode==='hokm'))x.push(nm+(p[id]>1?'×'+p[id]:''))})});
+  if(R.mult>1)x.push(MNAME[R.mult]);return x;
+}
 function renderSheet(){
-  const sun=R.mode==='sun',total=sun?26:16;
-  $('#segEntry').innerHTML=segHTML([['auto','حساب تلقائي'],['direct','إدخال مباشر']],R.entry);
-  $('#autoBox').style.display=R.entry==='auto'?'':'none';$('#directBox').style.display=R.entry==='direct'?'':'none';
+  const sun=R.mode==='sun',K=sun?44:25;
   $('#segMode').innerHTML=segHTML([['hokm','حكم'],['sun','صن']],R.mode);
   $('#segBuyer').innerHTML=segHTML([['a',teamLabel('a')],['b',teamLabel('b')]],R.buyer);
-  $('#segBuyer').className='seg '+(R.buyer==='a'?'A':'B');
-  $('#totHint').textContent=`المجموع ${total}`;
-  const box=(src,k)=>`<button class="inb ${k} ${R.focus===k?'on':''}" data-t="${k}"><span>${esc(teamLabel(k))}</span><div class="v num ${src[k]===''?'ph':''}">${src[k]===''?'0':esc(src[k])}</div></button>`;
-  const tr=R.kaboot?{a:R.kaboot==='a'?String(sun?44:25):'0',b:R.kaboot==='b'?String(sun?44:25):'0'}:R.tricks;
-  $('#trickBoxes').innerHTML=box(tr,'a')+box(tr,'b');
-  $('#directBoxes').innerHTML=box(R.direct,'a')+box(R.direct,'b');
+  $('#segBuyer').className='seg '+(R.buyer==='a'?'A':R.buyer==='b'?'B':'');
+  $('#totHint').textContent=`المجموع ${sun?26:16}`;
+  const tr=R.kaboot?{a:R.kaboot==='a'?String(K):'0',b:R.kaboot==='b'?String(K):'0'}:R.tricks;
+  $('#trickBoxes').innerHTML=['a','b'].map(k=>`<button class="inb ${k} ${R.focus===k&&!R.kaboot?'on':''}" data-t="${k}"><span>${esc(teamLabel(k))}</span><div class="v num ${tr[k]===''?'ph':''}">${tr[k]===''?'0':esc(tr[k])}</div></button>`).join('');
   $('#kabBox').innerHTML=['a','b'].map(k=>`<button data-t="${k}" class="${R.kaboot===k?'on':''}">كبوت ${esc(teamLabel(k))}</button>`).join('');
   $('#projGrid').innerHTML=['a','b'].map(k=>`<div class="pcol ${k}"><span>${esc(teamLabel(k))}</span>${PJ.filter(p=>!p[2]||p[2]===R.mode).map(([id,nm])=>{
     const c=R.proj[k][id];const val=id==='bel'?2:PV[R.mode][id];
@@ -487,46 +501,54 @@ function renderSheet(){
   if(!MULT[R.mode].some(m=>m[0]===R.mult))R.mult=1;
   $('#segMult').innerHTML=segHTML(MULT[R.mode],R.mult);
   $('#keys').innerHTML=['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(k=>`<button class="${/[0-9]/.test(k)?'':'fn'}" data-k="${k}">${k==='C'?'مسح':k}</button>`).join('');
+  const ex=R.panel==='extra';
+  $('#keysWrap').style.display=ex?'none':'';$('#extraBox').style.display=ex?'':'none';
+  const sm=extrasSummary();
+  $('#xBtn').className='xbtn'+(sm.length?' has':'');
+  $('#xBtn').textContent=ex?'↩ رجوع للأرقام':(sm.length?`＋ إضافات: ${sm.join('، ')}`:'＋ إضافات: مشاريع، كبوت، دبل');
   renderPrev();
 }
 function compute(){
-  if(R.entry==='direct'){
-    return{ok:R.direct.a!==''||R.direct.b!=='',a:+R.direct.a||0,b:+R.direct.b||0,tags:['مباشر'],note:'إدخال مباشر'};
-  }
   const sun=R.mode==='sun',total=sun?26:16,pv=PV[R.mode],K=sun?44:25;
   const pj=t=>{const p=R.proj[t];return p.sra*pv.sra+p.f50*pv.f50+p.m100*pv.m100+(sun?p.m400*pv.m400:0)};
   const bel=t=>sun?0:R.proj[t].bel*2;
-  const pA=pj('a'),pB=pj('b'),m=R.mult;
-  let tA,tB;
+  const pA=pj('a'),pB=pj('b'),m=R.mult,bA=bel('a'),bB=bel('b');
+  const tags=[sun?'صن':'حكم'];let res={a:0,b:0},winner=null,note='',tA,tB;
   if(R.kaboot){tA=R.kaboot==='a'?K:0;tB=R.kaboot==='b'?K:0}
   else{if(R.tricks.a===''&&R.tricks.b==='')return{ok:false};tA=+R.tricks.a||0;tB=+R.tricks.b||0}
-  const sc={a:tA+pA,b:tB+pB},buyer=R.buyer,opp=other(buyer);
-  const tags=[sun?'صن':'حكم'];let res={a:0,b:0},winner=null,note='';
-  if(R.kaboot){winner=R.kaboot;res[winner]=(K+pA+pB)*(m===5?1:m);tags.push('كبوت');note=`كبوت لـ ${teamLabel(winner)}`}
-  else if(m>1){winner=sc[buyer]>sc[opp]?buyer:opp;res[winner]=(total+pA+pB)*(m===5?1:m);note=`${MNAME[m]} — الجولة كاملة لـ ${teamLabel(winner)}`}
-  else if(sc[buyer]<=sc[opp]){winner=opp;res[opp]=total+pA+pB;tags.push('خسرانة');note=`خسرانة — النقاط كاملة لـ ${teamLabel(opp)}`}
-  else{res={a:sc.a,b:sc.b};note=`المشتري ${teamLabel(buyer)} كسب`}
+  const sc={a:tA+pA,b:tB+pB};
+  if(!R.kaboot&&tA+tB!==total){
+    // أرقام كتبها اللاعب يدويًا لا تساوي مجموع الجولة: تُسجَّل كما هي
+    res={a:sc.a,b:sc.b};tags.push('يدوي');note='تسجيل الأرقام كما كُتبت';
+  }else if(R.kaboot){winner=R.kaboot;res[winner]=(K+pA+pB)*(m===5?1:m);tags.push('كبوت');note=`كبوت لـ ${teamLabel(winner)}`}
+  else if(m>1){
+    winner=sc.a>sc.b?'a':sc.b>sc.a?'b':(R.buyer?other(R.buyer):(R.focus));
+    res[winner]=(total+pA+pB)*(m===5?1:m);note=`${MNAME[m]} — الجولة كاملة لـ ${teamLabel(winner)}`;
+  }else if(R.buyer&&sc[R.buyer]<=sc[other(R.buyer)]){
+    const opp=other(R.buyer);res[opp]=total+pA+pB;tags.push('خسرانة');note=`خسرانة — النقاط كاملة لـ ${teamLabel(opp)}`;
+  }else{res={a:sc.a,b:sc.b};note=R.buyer?`المشتري ${teamLabel(R.buyer)} كسب`:''}
   if(m>1)tags.push(MNAME[m]);
-  res.a+=bel('a');res.b+=bel('b');
-  if(bel('a')||bel('b'))tags.push('بلوت');
+  res.a+=bA;res.b+=bB;
+  if(bA||bB)tags.push('بلوت');
   if(pA+pB)tags.push('مشاريع');
   let qahwa=null;
-  if(m===5){qahwa=winner;note=`قهوة ☕ — ${teamLabel(winner)} يفوز بالصكة`}
+  if(m===5&&winner){qahwa=winner;note=`قهوة ☕ — ${teamLabel(winner)} يفوز بالصكة`}
   return{ok:true,a:res.a,b:res.b,tags,note,qahwa};
 }
 function renderPrev(){
   const c=compute();
-  $('#prev').innerHTML=`<div class="pv a"><span>${esc(teamLabel('a'))}</span><b class="num">${c.ok?c.a:'–'}</b></div><div class="pn">${c.ok?esc(c.note):'أدخل نقاط أحد الفريقين'}</div><div class="pv b"><span>${esc(teamLabel('b'))}</span><b class="num">${c.ok?c.b:'–'}</b></div>`;
+  $('#prev').innerHTML=`<div class="pv a"><span>${esc(teamLabel('a'))}</span><b class="num">${c.ok?c.a:'–'}</b></div><div class="pn">${c.ok?esc(c.note):'اكتب نقاط أحد الفريقين'}</div><div class="pv b"><span>${esc(teamLabel('b'))}</span><b class="num">${c.ok?c.b:'–'}</b></div>`;
   $('#saveRound').disabled=!c.ok;
 }
 $('#sheet').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b||!R)return;
+  const b=e.target.closest('button');if(!b||!R||b.id==='saveRound'||b.id==='sClose')return;
   const seg=b.parentElement.id;
-  if(seg==='segEntry'){R.entry=b.dataset.v;R.focus='a'}
-  else if(seg==='segMode'){R.mode=b.dataset.v;if(R.tricks.a!==''){const t=R.mode==='sun'?26:16;R.tricks.a=String(Math.min(+R.tricks.a,t));R.tricks.b=String(t-+R.tricks.a)}}
-  else if(seg==='segBuyer')R.buyer=b.dataset.v;
+  if(b.id==='xBtn')R.panel=R.panel==='keys'?'extra':'keys';
+  else if(seg==='segMode'){R.mode=b.dataset.v;const t=R.mode==='sun'?26:16;
+    if(!(R.manual.a&&R.manual.b)){const f=R.manual.b&&!R.manual.a?'b':'a';if(R.tricks[f]!==''){R.tricks[f]=String(Math.min(+R.tricks[f],t));R.tricks[other(f)]=String(t-+R.tricks[f])}}}
+  else if(seg==='segBuyer')R.buyer=R.buyer===b.dataset.v?null:b.dataset.v;
   else if(seg==='segMult')R.mult=+b.dataset.v;
-  else if(b.classList.contains('inb')){R.focus=b.dataset.t;if(R.entry==='auto'&&R.kaboot){R.kaboot=null}}
+  else if(b.classList.contains('inb')){R.focus=b.dataset.t;R.kaboot=null}
   else if(seg==='kabBox'){R.kaboot=R.kaboot===b.dataset.t?null:b.dataset.t}
   else if(b.classList.contains('add')){const p=R.proj[b.dataset.t];const id=b.dataset.p;if(id==='bel'&&p.bel)return;p[id]++}
   else if(b.classList.contains('rm')){const p=R.proj[b.dataset.t];p[b.dataset.p]=Math.max(0,p[b.dataset.p]-1)}
@@ -535,30 +557,27 @@ $('#sheet').addEventListener('click',e=>{
   renderSheet();
 });
 function key(k){
-  if(R.entry==='direct'){
-    let v=R.direct[R.focus];
-    if(k==='C')v='';else if(k==='⌫')v=v.slice(0,-1);else if(v.length<3)v=(v==='0'?'':v)+k;
-    R.direct[R.focus]=v;return;
-  }
   R.kaboot=null;
   const total=R.mode==='sun'?26:16,f=R.focus,o=other(f);
+  if(k==='C'){R.tricks={a:'',b:''};R.manual={a:false,b:false};return}
   let v=R.tricks[f];
-  if(k==='C'){R.tricks={a:'',b:''};return}
+  if(!R.manual[f]&&R.manual[o]){v=''} // الخانة كانت متكمّلة تلقائيًا: نبدأ من جديد
   if(k==='⌫')v=v.slice(0,-1);
-  else{const n=(v==='0'?'':v)+k;if(+n>total){toast(`الحد الأعلى ${total}`);return}v=n}
-  R.tricks[f]=v;R.tricks[o]=v===''?'':String(total-+v);
+  else{const n=(v==='0'?'':v)+k;if(n.length>3)return;v=n}
+  R.tricks[f]=v;R.manual[f]=v!=='';
+  if(!R.manual[o]){R.tricks[o]=v===''||+v>total?'':String(total-+v)}
 }
 $('#saveRound').onclick=()=>{
   const c=compute();if(!c.ok)return;const g=S.game;
-  const r={a:c.a,b:c.b,tags:c.tags,qahwa:c.qahwa||null,buyer:R.entry==='auto'?R.buyer:null,input:JSON.parse(JSON.stringify(R)),t:Date.now()};
-  r.input.edit=null;
+  const r={a:c.a,b:c.b,tags:c.tags,qahwa:c.qahwa||null,buyer:R.buyer,input:JSON.parse(JSON.stringify(R)),t:Date.now()};
+  r.input.edit=null;r.input.panel='keys';
   if(R.edit!=null){
     reopen();const old=g.rounds[R.edit];r.dealer=old.dealer;r.t=old.t;g.rounds[R.edit]=r;
   }else{r.dealer=g.dealer;if(g.dealer!=null)g.dealer=(g.dealer+1)%4;g.rounds.push(r)}
   if(r.qahwa){const tot=totals();const need=S.settings.target-(tot[r.qahwa]-r[r.qahwa]);r[r.qahwa]=Math.max(need,r[r.qahwa])}
   vib();save();closeSheet();renderGame();checkWin(true);
+  if(!S.game.over)toast('✓ سُجّلت الجولة');
 };
-
 /* ---------- win ---------- */
 function checkWin(celebrate){
   const g=S.game;if(g.over||!g.rounds.length)return;
