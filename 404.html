@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>جارٍ التحويل…</title>
+<script>
+/* GitHub Pages يعرض هذه الصفحة لأي رابط غير موجود.
+   نحوّل الروابط القديمة (قبل ترتيب المجلدات في ديسمبر 2026) إلى أماكنها الجديدة،
+   مع الحفاظ على ما بعد ؟ و # في الرابط. */
+(function(){
+  var MOVED={
+    'klaib-family.html':'family/klaib-family.html',
+    'klaib-family-secure.html':'family/klaib-family.html',
+    'family-tree.html':'family/family-tree.html',
+    'klaib-family-trees.html':'family/klaib-family-trees.html',
+    'family-names.html':'family/family-names.html',
+    'aaniyat-zawaj.html':'family/aaniyat-zawaj.html',
+    'eid-rest.html':'family/eid-rest.html',
+    'monthly-expenses.html':'finance/monthly-expenses.html',
+    'debtors.html':'finance/debtors.html',
+    'debtors-fb.html':'finance/debtors.html',
+    'rentals.html':'finance/rentals.html',
+    'حاسبة-القروض.html':'finance/loan-calculator.html',
+    'currency.html':'finance/currency.html',
+    'zamakan.html':'tools/zamakan.html',
+    'occasions.html':'tools/occasions.html',
+    'sticker-generator.html':'tools/sticker-generator.html',
+    'arrows.html':'games/arrows.html',
+    'wishtabi.html':'_archive/wishtabi.html'
+  };
+  var base='/Myevents/';
+  var path=location.pathname, i=path.toLowerCase().indexOf('/myevents/');
+  var rest=i>=0?path.slice(i+10):path.replace(/^\//,'');
+  try{rest=decodeURIComponent(rest)}catch(e){}
+  var to=MOVED[rest];
+  location.replace(base+(to||'')+(to?location.search+location.hash:''));
+})();
+</script>
+<style>body{font-family:system-ui,sans-serif;background:#eef2fb;color:#23263a;display:grid;place-items:center;height:100vh;margin:0}</style>
+</head>
+<body><p>جارٍ التحويل إلى «أدواتي»…</p></body>
+</html>
