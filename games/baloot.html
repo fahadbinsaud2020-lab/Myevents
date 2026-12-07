@@ -109,7 +109,7 @@ input{font:inherit}
 <section class="view on" id="v-game">
   <div class="top">
     <div class="brand"><i>♠</i>حاسبة البلوت</div>
-    <button class="chip" id="namesToggle"></button>
+    <div style="display:flex;gap:6px"><button class="chip" id="soundBtn" aria-label="الصوت"></button><button class="chip" id="namesToggle"></button></div>
   </div>
   <div class="board">
     <div class="team a" data-t="a"><div class="tname"></div><div class="tplayers"></div><div class="score num">0</div><div class="bar"><i></i></div><div class="need"></div></div>
@@ -220,6 +220,16 @@ input{font:inherit}
     <h3>نهاية الصكة</h3>
     <div class="seg" id="segTarget"><button data-v="152">152</button><button data-v="custom">رقم آخر</button></div>
     <input class="field num" id="targetIn" type="number" inputmode="numeric" min="20" max="999" style="margin-top:10px;display:none;text-align:center">
+  </div>
+  <div class="card">
+    <h3>الصوت</h3>
+    <div class="lbl">إعلان النتيجة صوتيًا بعد كل جولة</div>
+    <div class="seg" id="segSound"><button data-v="1">مفعّل</button><button data-v="0">متوقف</button></div>
+    <div class="lbl">عبارات التشجيع</div>
+    <div class="seg" id="segPhr"><button data-v="1">مع العبارات</button><button data-v="0">النتيجة فقط</button></div>
+    <div class="lbl">سرعة القراءة</div>
+    <div class="seg" id="segRate"><button data-v="0.85">هادئة</button><button data-v="1">عادية</button><button data-v="1.2">سريعة</button></div>
+    <button class="btn ghost big" id="testVoice" style="margin-top:12px">🔊 تجربة الصوت</button>
     <div class="lbl">الاهتزاز عند الحفظ</div>
     <div class="seg" id="segVib"><button data-v="1">مفعّل</button><button data-v="0">متوقف</button></div>
   </div>
@@ -356,7 +366,7 @@ const PJ=[['sra','سرا'],['f50','خمسين'],['m100','مية'],['m400','أر�
 const MULT={hokm:[[1,'عادي'],[2,'دبل'],[3,'ثري'],[4,'فور'],[5,'قهوة']],sun:[[1,'عادي'],[2,'دبل']]};
 const MNAME={2:'دبل',3:'ثري',4:'فور',5:'قهوة'};
 
-function defaults(){return{settings:{target:152,useNames:false,vib:true},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
+function defaults(){return{settings:{target:152,useNames:false,vib:true,sound:true,phrases:true,rate:1},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
 function newGame(dealer){return{id:Date.now(),start:Date.now(),rounds:[],dealer:dealer,over:false,winner:null}}
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -421,6 +431,7 @@ function renderGame(){
     el.classList.toggle('lead',t[k]>t[other(k)]);
   });
   $('#tally').textContent=`${S.tally.b} - ${S.tally.a}`;
+  $('#soundBtn').textContent=S.settings.sound?'🔊':'🔇';
   $('#namesToggle').textContent=S.settings.useNames?'⇄ عرض لنا/لهم':'⇄ عرض الأسماء';
   $('#dealerBtn').innerHTML=g.dealer==null?'🂠 تحديد الموزّع':`🂠 الموزّع: <b>${esc(pname(g.dealer))}</b>`;
   $('#targetTxt').textContent=`الصكة إلى ${T} · جولة ${g.rounds.length}`;
@@ -437,6 +448,7 @@ $('#namesToggle').onclick=()=>{
   if(!S.settings.useNames&&!S.players.some(p=>p.trim())&&!S.teamNames.a.trim()&&!S.teamNames.b.trim()){toast('أضف أسماء اللاعبين من القرعة أو الإعدادات');}
   S.settings.useNames=!S.settings.useNames;save();renderGame();
 };
+$('#soundBtn').onclick=()=>{S.settings.sound=!S.settings.sound;save();renderGame();if(S.settings.sound){chime();say('الصوت شغّال',true)}else{try{speechSynthesis.cancel()}catch(e){}toast('تم كتم الصوت')}};
 $('#dealerBtn').onclick=async()=>{
   const v=await ask('من الموزّع؟','يتنقل الموزّع تلقائيًا بعد كل جولة',[...[0,1,2,3].map(i=>({t:`${pname(i)} (${i%2?teamLabel('b'):teamLabel('a')})`,v:i})),{t:'بدون',v:-1}]);
   if(v===undefined)return;S.game.dealer=v<0?null:v;save();renderGame();
@@ -575,9 +587,65 @@ $('#saveRound').onclick=()=>{
     reopen();const old=g.rounds[R.edit];r.dealer=old.dealer;r.t=old.t;g.rounds[R.edit]=r;
   }else{r.dealer=g.dealer;if(g.dealer!=null)g.dealer=(g.dealer+1)%4;g.rounds.push(r)}
   if(r.qahwa){const tot=totals();const need=S.settings.target-(tot[r.qahwa]-r[r.qahwa]);r[r.qahwa]=Math.max(need,r[r.qahwa])}
+  const isNew=R.edit==null,before=(()=>{const t=totals();return{a:t.a-r.a,b:t.b-r.b}})();
   vib();save();closeSheet();renderGame();checkWin(true);
   if(!S.game.over)toast('✓ سُجّلت الجولة');
+  if(isNew||S.game.over)announce(r,before);
 };
+/* ---------- voice ---------- */
+const pick=a=>a[Math.random()*a.length|0];
+const PH={
+  win:['عشت يا بطل','كفو والله','يا سلام عليكم','هذا اللعب ولا بلاش','ما عليكم زود','شغل نظيف','الله يعطيكم العافية، لعب رجال'],
+  lose:['شد حيلك يا الذيب','لا تشيلون هم، الجاية لكم','الصكة طويلة، اصبروا','شدوا حيلكم يا رياجيل','عادي، الشوط ما خلص']
+};
+const plain=()=>!S.settings.useNames;
+const lam=k=>plain()?(k==='a'?'لنا':'لهم'):'لـ '+teamLabel(k);
+const tx={
+  hundred:k=>plain()?(k==='a'?['طلعنا برا المية، شد حيل يا الذيب','ترا الرياجيل طلعوا برا المية']:['ترا الرياجيل طلعوا برا المية، انتبهوا لهم','هم طلعوا برا المية، شدوا حيلكم']):[`ترا الرياجيل طلعوا برا المية، ${teamLabel(k)} فوق المية`],
+  near:(k,n)=>plain()?(k==='a'?[`قربنا، باقي لنا ${n}`,`شد حيلك يا الذيب، باقي لنا ${n} ونصكّها`]:[`انتبهوا، باقي لهم ${n}`,`هم على وشك يصكّون، باقي لهم ${n}`]):[`${teamLabel(k)} قربوا، باقي لهم ${n}`],
+  kaboot:k=>plain()?(k==='a'?['كبوت! ما خلّينا لهم شي، عشت يا بطل','كبوت يا سلام، كفو والله']:['كبوت علينا! الله يعين','كبوت لهم، شدوا حيلكم']):[`كبوت! ${teamLabel(k)} ما خلّوا لهم شي`],
+  khas:k=>[`خسرانة! والنقاط كلها ${lam(k)}`,'خسرانة، المشتري طاح'],
+  dbl:k=>[`المضاعفة والجولة كاملة ${lam(k)}`],
+  big:k=>plain()?(k==='a'?['جولة قوية، شد حيل يا الذيب','يا سلام، هذي الجولة اللي نبيها']:['جولة قوية لهم، انتبهوا']):[`جولة قوية، ${teamLabel(k)} شدّوا حيلهم`],
+  champ:k=>plain()?(k==='a'?['انتهت الصكة! والفوز لنا، عشت يا بطل','صكّيناها! كفو والله']:['انتهت الصكة! والفوز لهم، والجاية لنا إن شاء الله','صكّوها علينا، الله يعوّض في الجاية']):[`انتهت الصكة! الفوز لـ ${teamLabel(k)}. مبروك، عشت يا بطل`,`صكّوها! ${teamLabel(k)} فازوا بالصكة، كفو والله`]
+};
+let arVoice=null,lastSay='';
+function loadVoices(){try{const v=speechSynthesis.getVoices();arVoice=v.find(x=>/^ar[-_]SA/i.test(x.lang))||v.find(x=>/^ar/i.test(x.lang))||null}catch(e){}}
+if('speechSynthesis' in window){loadVoices();try{speechSynthesis.onvoiceschanged=loadVoices}catch(e){}}
+function chime(){
+  try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ac=chime.ac||(chime.ac=new C());
+    [[880,0],[1320,.09]].forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(0,ac.currentTime+d);g.gain.linearRampToValueAtTime(.18,ac.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d+.35);
+      o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.4)});}catch(e){}
+}
+function say(text,force){
+  if(!force&&!S.settings.sound)return;lastSay=text;
+  if(!('speechSynthesis' in window)){toast('المتصفح لا يدعم القراءة الصوتية');return}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';if(arVoice)u.voice=arVoice;u.rate=S.settings.rate||1;u.pitch=1;speechSynthesis.speak(u)}catch(e){}
+}
+function announce(r,before){
+  if(!S.settings.sound)return;chime();
+  const g=S.game,t=totals(),T=S.settings.target,A=teamLabel('a'),B=teamLabel('b');
+  if(g.over){const w=g.winner;setTimeout(()=>say(`${pick(tx.champ(w))}. النتيجة النهائية: ${teamLabel(w)} ${t[w]}، و${teamLabel(other(w))} ${t[other(w)]}`),350);return}
+  let s=`${A} ${r.a}، ${B} ${r.b}. المجموع: ${A} ${t.a}، ${B} ${t.b}.`;
+  if(S.settings.phrases){
+    const rw=r.a>r.b?'a':r.b>r.a?'b':null,lw=rw?other(rw):null;let p='';
+    if(r.tags.includes('كبوت')&&rw)p=pick(tx.kaboot(rw));
+    else if(r.tags.includes('خسرانة')&&rw)p=pick(tx.khas(rw));
+    else if(rw&&r.tags.some(x=>/دبل|ثري|فور/.test(x)))p=pick(tx.dbl(rw));
+    else{
+      const crossed=['a','b'].find(k=>before[k]<100&&t[k]>=100);
+      const near=['a','b'].filter(k=>T-t[k]<=20&&T-t[k]>0).sort((x,y)=>t[y]-t[x])[0];
+      if(crossed)p=pick(tx.hundred(crossed));
+      else if(near)p=pick(tx.near(near,T-t[near]));
+      else if(rw&&r[rw]>=20)p=pick(tx.big(rw));
+      else if(rw&&t[rw]<t[lw]&&Math.random()<.5)p=`${pick(PH.lose)}`;
+      else if(rw)p=pick(PH.win);
+    }
+    if(p)s+=' '+p;
+  }
+  setTimeout(()=>say(s),300);
+}
 /* ---------- win ---------- */
 function checkWin(celebrate){
   const g=S.game;if(g.over||!g.rounds.length)return;
@@ -678,8 +746,16 @@ function renderSet(){
   $('#segTarget').innerHTML=segHTML([['152','152'],['custom','رقم آخر']],custom?'custom':'152');
   $('#targetIn').style.display=custom?'':'none';$('#targetIn').value=S.settings.target;
   $('#segVib').innerHTML=segHTML([['1','مفعّل'],['0','متوقف']],S.settings.vib?'1':'0');
+  $('#segSound').innerHTML=segHTML([['1','مفعّل'],['0','متوقف']],S.settings.sound?'1':'0');
+  $('#segPhr').innerHTML=segHTML([['1','مع العبارات'],['0','النتيجة فقط']],S.settings.phrases?'1':'0');
+  $('#segRate').innerHTML=segHTML([['0.85','هادئة'],['1','عادية'],['1.2','سريعة']],String(S.settings.rate||1));
 }
 $('#segNames').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.useNames=b.dataset.v==='1';save();renderSet()};
+$('#segSound').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.sound=b.dataset.v==='1';save();renderSet()};
+$('#segPhr').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.phrases=b.dataset.v==='1';save();renderSet()};
+$('#segRate').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.rate=+b.dataset.v;save();renderSet();say('لنا عشرين، لهم ستة. شد حيلك يا الذيب',true)};
+$('#testVoice').onclick=()=>{loadVoices();chime();setTimeout(()=>say(`${teamLabel('a')} ستة وثلاثين، ${teamLabel('b')} عشرين. عشت يا بطل`,true),300);
+  setTimeout(()=>{if(!arVoice)toast('إذا ما سمعت صوت عربي: ثبّت اللغة العربية في محرك تحويل النص إلى كلام بالجوال')},900)};
 $('#segVib').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.vib=b.dataset.v==='1';save();renderSet()};
 $('#segTarget').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.v==='152'){S.settings.target=152;save();renderSet()}
