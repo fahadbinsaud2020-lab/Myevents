@@ -482,15 +482,21 @@ $('#geoBtn').onclick=askGeo;
 $('#rnd').onclick=()=>{const r=a=>a[Math.floor(Math.random()*a.length)];S.tpl=r(TPL)[0];S.bg=r(Object.keys(BG));S.img=null;S.font=r(FONTS);S.fontC=r(FONTS);const p=r(PAIRS);if(['ghaim','samaa'].includes(S.bg)){S.ink='#16232c';S.acc='#0e6d8c';S.tone='light';S.card=45}else{S.ink=p[0].startsWith('#1')||p[0].startsWith('#2')?'#ffffff':p[0];S.acc=p[1];S.tone='dark'}sync();commit()};
 /* ملء الشاشة + إبقاء الشاشة مضاءة */
 let lock=null;
-$('#goFull').onclick=async()=>{document.body.classList.add('full');try{await document.documentElement.requestFullscreen()}catch(e){}try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
-const exitF=()=>{document.body.classList.remove('full');try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}try{lock&&lock.release();lock=null}catch(e){}};
+const FK='jawal_full'+(window.GUEST?'_g':'');const setF=v=>{try{v?sessionStorage.setItem(FK,'1'):sessionStorage.removeItem(FK)}catch(e){}},wasF=()=>{try{return sessionStorage.getItem(FK)==='1'}catch(e){return false}};
+$('#goFull').onclick=async()=>{setF(1);document.body.classList.add('full');try{await document.documentElement.requestFullscreen()}catch(e){}try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
+const exitF=()=>{setF(0);document.body.classList.remove('full');try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}try{lock&&lock.release();lock=null}catch(e){}};
 $('#exitFull').onclick=exitF;
 let hT=null;const peek=()=>{const b=$('#exitFull');b.classList.remove('hid');clearTimeout(hT);hT=setTimeout(()=>b.classList.add('hid'),3500)};
 $('#scr').addEventListener('click',e=>{if(document.body.classList.contains('full')&&!e.target.closest('a'))peek()});
 $('#goFull').addEventListener('click',peek);
 const standalone=matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
 if(standalone){document.body.classList.add('full');peek();try{navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}}
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('full')});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!wasF())document.body.classList.remove('full')});
+/* الرجوع من أي اختصار: تعود الواجهة كاملة مباشرة، وأول لمسة تعيد ملء الشاشة بلا زر */
+const reFull=()=>{if(!wasF()||standalone)return;document.body.classList.add('full');peek();try{navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}
+ if(!document.fullscreenElement){const g=()=>{document.removeEventListener('pointerdown',g,true);if(wasF()&&!document.fullscreenElement){try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}};document.addEventListener('pointerdown',g,true)}};
+reFull();addEventListener('pageshow',e=>{if(e.persisted)reFull()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reFull()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')exitF()});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&document.body.classList.contains('full')){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}});
 /* التصاميم المحفوظة */
