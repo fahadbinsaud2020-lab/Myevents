@@ -225,6 +225,9 @@ input{font:inherit}
     <h3>الصوت</h3>
     <div class="lbl">إعلان النتيجة صوتيًا بعد كل جولة</div>
     <div class="seg" id="segSound"><button data-v="1">مفعّل</button><button data-v="0">متوقف</button></div>
+    <div class="lbl">نطق الأرقام</div>
+    <div class="seg" id="segMine"><button data-v="1">بصوتي المسجّل</button><button data-v="0">القارئ الآلي</button></div>
+    <details id="clipList" style="margin-top:10px"><summary style="cursor:pointer;color:var(--gold2);font-weight:700;font-size:14px;min-height:36px">استمع لتسجيلاتي (اضغط أي مقطع)</summary><div id="clipGrid" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div></details>
     <div class="lbl">عبارات التشجيع</div>
     <div class="seg" id="segPhr"><button data-v="1">مع العبارات</button><button data-v="0">النتيجة فقط</button></div>
     <div class="lbl">سرعة القراءة</div>
@@ -369,7 +372,7 @@ const PJ=[['sra','سرا'],['f50','خمسين'],['m100','مية'],['m400','أر�
 const MULT={hokm:[[1,'عادي'],[2,'دبل'],[3,'ثري'],[4,'فور'],[5,'قهوة']],sun:[[1,'عادي'],[2,'دبل']]};
 const MNAME={2:'دبل',3:'ثري',4:'فور',5:'قهوة'};
 
-function defaults(){return{settings:{target:152,useNames:false,vib:true,sound:true,phrases:true,rate:0.95,voice:''},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
+function defaults(){return{settings:{target:152,useNames:false,vib:true,sound:true,phrases:true,rate:0.95,voice:'',myVoice:true},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
 function newGame(dealer){return{id:Date.now(),start:Date.now(),rounds:[],dealer:dealer,over:false,winner:null}}
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -634,11 +637,50 @@ function say(text,force){
   if(!('speechSynthesis' in window)){toast('المتصفح لا يدعم القراءة الصوتية');return}
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=arVoice?arVoice.lang:'ar-SA';if(arVoice)u.voice=arVoice;u.rate=S.settings.rate||1;u.pitch=1;speechSynthesis.speak(u)}catch(e){}
 }
+/* تسجيلات صوت أبو سعود (games/baloot-voice) — تُستخدم بدل القارئ الآلي حيث وُجدت */
+const CLIPS=new Set([...Array.from({length:20},(_,i)=>'n'+i),...[20,30,40,50,60,70,80,90].flatMap(t=>['t'+t,'wt'+t]),'h100','h200','h300','hw100','hw200','hw300']);
+const clipBuf={},clipRaw={};
+const actx=()=>{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;const ac=chime.ac||(chime.ac=new C());if(ac.state==='suspended')ac.resume();return ac};
+function prefetchClips(){if(location.protocol==='file:'&&!window.__clipTest)return;CLIPS.forEach(n=>{if(!clipRaw[n])clipRaw[n]=fetch(`baloot-voice/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)})}
+async function getBuf(n){
+  if(clipBuf[n]!==undefined)return clipBuf[n];const ac=actx();if(!ac)return null;
+  prefetchClips();const ab=await(clipRaw[n]||Promise.resolve(null));
+  if(!ab){clipBuf[n]=null;return null}
+  try{clipBuf[n]=await new Promise((res,rej)=>ac.decodeAudioData(ab.slice(0),res,rej))}catch(e){clipBuf[n]=null}
+  return clipBuf[n];
+}
+function playBuf(b){return new Promise(res=>{const ac=actx();const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.onended=res;s.start();setTimeout(res,b.duration*1000+400)})}
+function speakP(text){return new Promise(res=>{
+  if(!('speechSynthesis' in window)){res();return}
+  try{const u=new SpeechSynthesisUtterance(text);u.lang=arVoice?arVoice.lang:'ar-SA';if(arVoice)u.voice=arVoice;u.rate=S.settings.rate||1;
+    let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=fin;u.onerror=fin;setTimeout(fin,1500+text.length*120);speechSynthesis.speak(u)}catch(e){res()}})}
+function numTok(n){
+  n=Math.round(+n)||0;if(n<0||n>=400)return[{t:nw(n)}];
+  if(n<20)return[{c:'n'+n,t:ONES[n]}];
+  if(n<100){const o=n%10,t=n-o;return o?[{c:'n'+o,t:ONES[o]},{c:'wt'+t,t:'و'+TENS[t/10]}]:[{c:'t'+t,t:TENS[t/10]}]}
+  const h=Math.floor(n/100)*100,r=n%100;return r?[{c:'hw'+h,t:HUND[h/100]+' و'},...numTok(r)]:[{c:'h'+h,t:HUND[h/100]}];
+}
+const teamTok=k=>[{t:teamLabel(k)}];
+let playId=0;
+async function playSeq(toks){
+  const id=++playId;try{speechSynthesis.cancel()}catch(e){}
+  const mine=S.settings.myVoice!==false;
+  const bufs=await Promise.all(toks.map(k=>k.c&&mine&&CLIPS.has(k.c)?getBuf(k.c):null));
+  // ادمج النصوص المتتالية اللي ما لها تسجيل في جملة وحدة للقارئ الآلي
+  const steps=[];toks.forEach((k,i)=>{
+    if(k.pause){steps.push({p:k.pause});return}
+    if(bufs[i]){steps.push({b:bufs[i]});return}
+    const last=steps[steps.length-1];if(last&&last.t!=null)last.t+=' '+k.t;else steps.push({t:k.t});
+  });
+  for(const s of steps){if(id!==playId)return;
+    if(s.p)await sleep(s.p);else if(s.b)await playBuf(s.b);else if(s.t&&s.t.trim())await speakP(s.t);}
+}
 function announce(r,before){
   if(!S.settings.sound)return;chime();
-  const g=S.game,t=totals(),T=S.settings.target,A=teamLabel('a'),B=teamLabel('b');
-  if(g.over){const w=g.winner;setTimeout(()=>say(`${pick(tx.champ(w))}. النتيجة النهائية: ${teamLabel(w)} ${nw(t[w])}، و${teamLabel(other(w))} ${nw(t[other(w)])}`),350);return}
-  let s=`${A} ${nw(r.a)}، ${B} ${nw(r.b)}. المجموع: ${A} ${nw(t.a)}، ${B} ${nw(t.b)}.`;
+  const g=S.game,t=totals(),T=S.settings.target,P={pause:260},p2={pause:120};
+  if(g.over){const w=g.winner,l=other(w);
+    setTimeout(()=>playSeq([{t:pick(tx.champ(w))},P,{t:'النتيجة النهائية'},p2,...teamTok(w),...numTok(t[w]),p2,...teamTok(l),...numTok(t[l])]),350);return}
+  const toks=[...teamTok('a'),...numTok(r.a),p2,...teamTok('b'),...numTok(r.b),P,{t:'المجموع'},p2,...teamTok('a'),...numTok(t.a),p2,...teamTok('b'),...numTok(t.b)];
   if(S.settings.phrases){
     const rw=r.a>r.b?'a':r.b>r.a?'b':null,lw=rw?other(rw):null;let p='';
     if(r.tags.includes('كبوت')&&rw)p=pick(tx.kaboot(rw));
@@ -650,13 +692,14 @@ function announce(r,before){
       if(crossed)p=pick(tx.hundred(crossed));
       else if(near)p=pick(tx.near(near,T-t[near]));
       else if(rw&&r[rw]>=20)p=pick(tx.big(rw));
-      else if(rw&&t[rw]<t[lw]&&Math.random()<.5)p=`${pick(PH.lose)}`;
+      else if(rw&&t[rw]<t[lw]&&Math.random()<.5)p=pick(PH.lose);
       else if(rw)p=pick(PH.win);
     }
-    if(p)s+=' '+p;
+    if(p)toks.push(P,{t:p});
   }
-  setTimeout(()=>say(s),300);
+  setTimeout(()=>playSeq(toks),300);
 }
+prefetchClips();
 /* ---------- win ---------- */
 function checkWin(celebrate){
   const g=S.game;if(g.over||!g.rounds.length)return;
@@ -758,15 +801,20 @@ function renderSet(){
   $('#targetIn').style.display=custom?'':'none';$('#targetIn').value=S.settings.target;
   $('#segVib').innerHTML=segHTML([['1','مفعّل'],['0','متوقف']],S.settings.vib?'1':'0');
   $('#segSound').innerHTML=segHTML([['1','مفعّل'],['0','متوقف']],S.settings.sound?'1':'0');
+  const labelOf=n=>n[0]==='n'?ONES[+n.slice(1)]:n.startsWith('wt')?'و'+TENS[+n.slice(2)/10]:n[0]==='t'?TENS[+n.slice(1)/10]:n.startsWith('hw')?HUND[+n.slice(2)/100]+' و':HUND[+n.slice(1)/100];
+  $('#clipGrid').innerHTML=[...CLIPS].map(n=>`<button class="chip" data-clip="${n}" style="min-height:36px;font-size:13px">${labelOf(n)}</button>`).join('');
+  $('#segMine').innerHTML=segHTML([['1','بصوتي المسجّل'],['0','القارئ الآلي']],S.settings.myVoice!==false?'1':'0');
   $('#segPhr').innerHTML=segHTML([['1','مع العبارات'],['0','النتيجة فقط']],S.settings.phrases?'1':'0');
   loadVoices();renderVoices();
   $('#segRate').innerHTML=segHTML([['0.85','هادئة'],['1','عادية'],['1.2','سريعة']],String(S.settings.rate||1));
 }
 $('#segNames').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.useNames=b.dataset.v==='1';save();renderSet()};
 $('#segSound').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.sound=b.dataset.v==='1';save();renderSet()};
+$('#clipGrid').onclick=async e=>{const b=e.target.closest('[data-clip]');if(!b)return;const buf=await getBuf(b.dataset.clip);if(buf)playBuf(buf);else toast('المقطع غير متاح هنا — يشتغل من رابط أدواتي')};
+$('#segMine').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.myVoice=b.dataset.v==='1';save();renderSet();playSeq([...teamTok('a'),...numTok(136),{pause:120},...teamTok('b'),...numTok(52)])};
 $('#segPhr').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.phrases=b.dataset.v==='1';save();renderSet()};
 $('#segRate').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.settings.rate=+b.dataset.v;save();renderSet();say(`لنا ${nw(20)}، لهم ${nw(6)}. شد حيلك يا الذيب`,true)};
-$('#testVoice').onclick=()=>{loadVoices();chime();setTimeout(()=>say(`${teamLabel('a')} ${nw(20)}، ${teamLabel('b')} ${nw(6)}. المجموع: ${teamLabel('a')} ${nw(105)}، ${teamLabel('b')} ${nw(36)}. ترا الرياجيل طلعوا برا المية`,true),300)};
+$('#testVoice').onclick=()=>{loadVoices();chime();setTimeout(()=>playSeq([...teamTok('a'),...numTok(20),{pause:120},...teamTok('b'),...numTok(6),{pause:260},{t:'المجموع'},{pause:120},...teamTok('a'),...numTok(136),{pause:120},...teamTok('b'),...numTok(52),{pause:260},{t:'ترا الرياجيل طلعوا برا المية'}]),300)};
 function renderVoices(){
   const sel=$('#voiceSel');if(!sel)return;
   const ar=allVoices.filter(v=>/^ar/i.test(v.lang)),rest=allVoices.filter(v=>!/^ar/i.test(v.lang));
