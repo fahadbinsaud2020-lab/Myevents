@@ -87,10 +87,10 @@ body.full .apps{bottom:calc(3.5cqh + env(safe-area-inset-bottom))}
 .w{display:flex;flex-direction:column;gap:1.3cqh;text-align:var(--al)}
 .w .grt{font-size:calc(var(--zdt)*1cqw);opacity:.85}
 .w .day{font-size:calc(var(--zd)*1cqw);font-weight:700;line-height:1.15;color:var(--wa)}
-.clk{display:flex;align-items:baseline;gap:1.6cqw;font-family:var(--fc),Tajawal,sans-serif;font-size:calc(var(--zc)*1cqw);font-weight:700;line-height:.95;justify-content:var(--jf)}
+.clk{display:flex;align-items:baseline;gap:0;max-width:100%;white-space:nowrap;font-family:var(--fc),Tajawal,sans-serif;font-size:calc(var(--zc)*1cqw);font-weight:700;line-height:.95;justify-content:var(--jf)}
 .clk .tm{unicode-bidi:isolate;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .clk small{font-size:.42em;opacity:.7;font-weight:500}
-.clk .ap{font-size:.32em;font-weight:600;color:var(--wa)}
+.clk .apm{font-size:.32em;font-weight:600;color:var(--wa);margin-inline-start:.35em}
 .dates{display:flex;flex-wrap:wrap;gap:.4em 1em;font-size:calc(var(--zdt)*1cqw);justify-content:var(--jf);line-height:1.35}
 .dates .sep{opacity:.5}
 .chips{display:flex;flex-wrap:wrap;gap:1.8cqw;justify-content:var(--jf)}
@@ -103,6 +103,8 @@ body.full .apps{bottom:calc(3.5cqh + env(safe-area-inset-bottom))}
 .box{background:var(--card);backdrop-filter:blur(var(--blur));border-radius:6cqw;padding:4.5cqw 5cqw;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 /* زجاجي */
 .t-glass .hd2{display:flex;justify-content:space-between;align-items:flex-start;gap:3cqw}
+.t-glass .hd2>div{min-width:0;flex:1 1 0}
+.t-glass .hd2>.wx{flex:0 1 auto}
 .t-glass .wx{display:flex;flex-direction:column;align-items:flex-end;gap:.6cqh;text-align:end}
 .t-glass .wx .r{display:flex;align-items:center;gap:1.4cqw}
 .t-glass .cols{display:grid;grid-template-columns:1fr 1fr;gap:3cqw;margin-top:2cqh;padding-top:1.8cqh;border-top:1px solid rgba(127,127,127,.35);font-size:calc(var(--zdt)*1cqw)}
@@ -124,7 +126,8 @@ body.full .apps{bottom:calc(3.5cqh + env(safe-area-inset-bottom))}
 .t-mih .clk{font-size:calc(var(--zc)*.72*1cqw)}
 .t-mih .ln{width:30%;height:1px;background:var(--wa);opacity:.6}
 /* منقسم */
-.t-split .grd{display:grid;grid-template-columns:1fr auto 1.25fr;gap:4cqw;align-items:center}
+.t-split .grd{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.25fr);gap:4cqw;align-items:center}
+.t-split .info{min-width:0}
 .t-split .grd>i{width:.4cqw;align-self:stretch;background:var(--wa);border-radius:1cqw;opacity:.8}
 .t-split .wxb{display:flex;flex-direction:column;align-items:center;gap:.6cqh;text-align:center}
 .t-split .wxb svg{width:13cqw;height:13cqw}
@@ -386,7 +389,7 @@ function data(){
 
 /* --- القوالب --- */
 const G=D=>on('greet')?`<div class="grt">${D.greet}</div>`:'';
-const CL=D=>on('clock')?`<div class="clk"><span class="tm" dir="ltr">${D.hm}${S.sec?`<small>:${D.ss}</small>`:''}</span>${S.h12==='1'?`<span class="ap">${D.ap}</span>`:''}</div>`:'';
+const CL=D=>on('clock')?`<div class="clk"><span class="tm" dir="ltr">${D.hm}${S.sec?`<small>:${D.ss}</small>`:''}</span>${S.h12==='1'?`<span class="apm">${D.ap}</span>`:''}</div>`:'';
 const DY=D=>on('day')?`<div class="day">${D.day}</div>`:'';
 const HJ=D=>on('hijri')&&D.hs?`<span>${D.hs}</span>`:'';
 const GR=D=>on('greg')?`<span>${D.gs}</span>`:'';
@@ -406,8 +409,12 @@ mih:D=>`<div class="w t-mih"><div class="arch">${IC.star}${G(D)}${DY(D)}${on('hi
 split:D=>`<div class="w t-split"><div class="box"><div class="grd">${on('temp')?`<div class="wxb">${D.icon}<span class="tmp" dir="ltr">${D.temp}</span>${on('wx')&&D.desc?`<span style="font-size:calc(var(--zdt)*1cqw)">${D.desc}</span>`:''}${on('hl')&&D.hl?`<span style="font-size:calc(var(--zdt)*.85*1cqw);opacity:.75">${D.hl}</span>`:''}</div><i></i>`:''}<div class="info">${G(D)}${DY(D)}${on('hijri')&&D.hs?`<span>${D.hs}</span>`:''}${on('greg')?`<span>${D.gs}</span>`:''}${CL(D)}</div></div></div>${CH(PR(D))}${EX(D)}</div>`};
 
 const face=$('#face'),scr=$('#scr');
+/* تصغير الساعة تلقائياً إذا زادت عن مساحتها */
+function fitClk(){face.querySelectorAll('.clk').forEach(c=>{c.style.fontSize='';const room=c.parentElement.clientWidth-parseFloat(getComputedStyle(c.parentElement).paddingLeft)-parseFloat(getComputedStyle(c.parentElement).paddingRight);let need=0;for(const k of c.children)need+=k.getBoundingClientRect().width+parseFloat(getComputedStyle(k).marginInlineStart||0);if(need>room&&room>0){const fs=parseFloat(getComputedStyle(c).fontSize);c.style.fontSize=(fs*room/need*.96)+'px'}})}
+if(document.fonts)document.fonts.ready.then(()=>fitClk());addEventListener('resize',()=>fitClk());
+
 function render(){
- const D=data();face.innerHTML=TPLF[S.tpl]?TPLF[S.tpl](D):TPLF.clock(D);
+ const D=data();face.innerHTML=TPLF[S.tpl]?TPLF[S.tpl](D):TPLF.clock(D);fitClk();
  const n=new Date();$('#sbT').textContent=dg((S.h12==='1'?(n.getHours()%12||12):pad(n.getHours()))+':'+pad(n.getMinutes()));
 }
 
