@@ -1,0 +1,18 @@
+{
+  "name": "واجهة جوالي",
+  "short_name": "واجهتي",
+  "description": "اليوم والتاريخان والحرارة والصلاة القادمة مع اختصاراتك",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "jawal-face.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0a1a2a",
+  "theme_color": "#0a1a2a",
+  "icons": [
+    {"src": "jawal-face-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "jawal-face-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "jawal-face-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
