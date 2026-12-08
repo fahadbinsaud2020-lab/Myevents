@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1a2a"><meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="jawal-face.webmanifest"><link rel="apple-touch-icon" href="jawal-face-192.png">
+<link rel="manifest" id="mf" href="jawal-face.webmanifest"><script>/* وضع الضيف: رابط ?guest */window.GUEST=/[?&]guest\b/.test(location.search);if(GUEST)document.getElementById('mf').href='jawal-face-guest.webmanifest'</script><link rel="apple-touch-icon" href="jawal-face-192.png">
 <title>واجهة جوالي</title>
 <meta name="claude:search" content="أداة عربية لتصميم واجهة أعلى شاشة الجوال: الساعة واليوم والتاريخ الهجري والميلادي ودرجة الحرارة والصلاة القادمة وذكر اليوم. يختار المستخدم القالب والخلفية والخط والألوان والأحجام ويرى النتيجة مباشرة داخل إطار جوال، ويحفظ تصاميمه ويعرضها بملء الشاشة. تشبه ودجت الشاشة الرئيسية وساعة المكتب الرقمية.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -276,7 +276,12 @@ apps:null,
 h12:'1',sec:false,digits:'ar',dstyle:'name',hAdj:0,name:'',city:'riyadh',geo:null,unit:'C',mTemp:''};
 const APPS=[['🧰','أدواتي','../index.html','#2f5d50'],['📊','المصروفات','../finance/monthly-expenses.html','#2e6a8a'],['🗓️','المناسبات','occasions.html','#7a4b8c'],['🌳','شجرة العائلة','../family/family-tree.html','#3d7a3a'],['🏡','موقع العائلة','../family/klaib-family.html','#8a5a2b'],['🏢','الإيجارات','../finance/rentals.html','#4a5a8a'],['⏳','زَمكان','zamakan.html','#a0702a'],['🃏','البلوت','../games/baloot.html','#8a2d3b'],
 ['🔎','قوقل','https://www.google.com','#ffffff'],['💬','واتساب','https://wa.me/','#25a244'],['▶️','يوتيوب','https://www.youtube.com','#d93025'],['🗺️','الخرائط','https://maps.google.com','#1a73e8']];
-const KEY='jawal_face_v1',KD='jawal_face_designs';
+/* اختصارات عامة للضيوف بدل أدوات صاحب الواجهة */
+const APPS_G=[['🔎','قوقل','https://www.google.com','#ffffff'],['💬','واتساب','https://wa.me/','#25a244'],['▶️','يوتيوب','https://www.youtube.com','#d93025'],['🗺️','الخرائط','https://maps.google.com','#1a73e8'],
+['📖','القرآن','https://quran.com/ar','#2f5d50'],['🛂','أبشر','https://www.absher.sa','#3d7a3a'],['✉️','البريد','https://mail.google.com','#8a2d3b'],['🗓️','التقويم','https://calendar.google.com','#7a4b8c'],
+['🌐','الترجمة','https://translate.google.com','#2e6a8a'],['📰','الأخبار','https://news.google.com/?hl=ar','#4a5a8a'],['🐦','إكس','https://x.com','#222222'],['👻','سناب','https://www.snapchat.com','#e0c400']];
+if(window.GUEST)APPS.splice(0,APPS.length,...APPS_G);
+const KEY=window.GUEST?'jawal_face_guest_v1':'jawal_face_v1',KD=window.GUEST?'jawal_face_guest_designs':'jawal_face_designs';
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S=clone(DEF);
 try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o)S={...clone(DEF),...o,show:{...DEF.show,...(o.show||{})}}}catch(e){}
