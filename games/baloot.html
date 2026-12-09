@@ -372,7 +372,7 @@ const PJ=[['sra','سرا'],['f50','خمسين'],['m100','مية'],['m400','أر�
 const MULT={hokm:[[1,'عادي'],[2,'دبل'],[3,'ثري'],[4,'فور'],[5,'قهوة']],sun:[[1,'عادي'],[2,'دبل']]};
 const MNAME={2:'دبل',3:'ثري',4:'فور',5:'قهوة'};
 
-function defaults(){return{settings:{target:152,useNames:false,vib:true,sound:true,phrases:true,rate:0.95,voice:'',myVoice:false,v2:1},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
+function defaults(){return{settings:{target:152,useNames:false,vib:true,sound:true,phrases:false,rate:0.95,voice:'',myVoice:false,v2:1},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
 function newGame(dealer){return{id:Date.now(),start:Date.now(),rounds:[],dealer:dealer,over:false,winner:null}}
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -381,6 +381,7 @@ if(!S||typeof S!=='object')S=D;
 S.settings=Object.assign(D.settings,S.settings||{});S.players=(S.players||D.players).slice(0,4);while(S.players.length<4)S.players.push('');
 S.teamNames=Object.assign({a:'',b:''},S.teamNames||{});S.tally=Object.assign({a:0,b:0},S.tally||{});
 if(!S.settings.v2){S.settings.myVoice=false;S.settings.v2=1}
+if(!S.settings.v3){S.settings.phrases=false;S.settings.v3=1}
 S.game=S.game||newGame(null);S.history=S.history||[];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
