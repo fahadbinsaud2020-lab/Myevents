@@ -18,8 +18,6 @@ sub('native','<script>\n{\nconst KEY=','<script src="native.js"></script>\n<scri
 sub('mine-open','<div class="lbl">نطق الأرقام</div>','<div hidden>');
 sub('mine-close','id="clipGrid" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div></details>','id="clipGrid"></div></details></div>');
 cut('warn','جوالك ما فيه صوت عربي','الصوت العربي.','جوالك ما فيه قارئ صوت عربي، فيكتفي التطبيق بنغمة التنبيه. لتفعيل القراءة: ثبّت محرك نطق يدعم العربية، واجعله الافتراضي من إعدادات الجوال ← تحويل النص إلى كلام، ثم أغلق التطبيق وافتحه من جديد.');
-// ترتيب النتيجة في السجل مطابق لترتيب اسمي الفريقين (يمين/يسار)
-sub('hist','<span style="color:var(--A)">${h.tot.a}</span> - <span style="color:var(--B)">${h.tot.b}</span>','<span style="color:var(--B)">${h.tot.b}</span> - <span style="color:var(--A)">${h.tot.a}</span>');
 // رموز ظهر الورقة لا تظهر في خطوط كثير من الجوالات
 h=h.replaceAll('🂠','♠').replaceAll(' 🂫','');
 sub('appcard','<div class="card">\n    <h3>إعادة الضبط</h3>',`<div class="card">

@@ -157,7 +157,7 @@ input{font:inherit}
 .s3{left:14px;top:50%;transform:translateY(-50%)}
 .seat .nm{font-size:12px;font-weight:800;padding:2px 9px;border-radius:8px;background:rgba(0,0,0,.45);max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl}
 .seat .nm.a{color:var(--A)}.seat .nm.b{color:var(--B)}
-.seat.win .nm{background:var(--gold);color:#1b1206}
+.seat.jk .nm{background:var(--gold);color:#1b1206}
 .pile{position:relative;width:48px;height:68px}
 .pc{position:absolute;inset:0;border-radius:7px;background:var(--ivory);color:#1c1c1c;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 3px 8px rgba(0,0,0,.4);animation:deal .38s cubic-bezier(.2,.8,.2,1) both;font-weight:900}
 .pc .r{font-size:18px}.pc .s{font-size:20px}
@@ -780,7 +780,7 @@ function seatNames(){
 const OFF=[[0,-110],[-120,0],[0,110],[120,0]];
 $('#doJack').onclick=async()=>{
   if(busy)return;busy=true;$('#applyJack').disabled=true;$('#jackMsg').textContent='';
-  $$('#felt .pile').forEach(p=>p.innerHTML='');$$('#felt .seat').forEach(s=>s.classList.remove('win'));
+  $$('#felt .pile').forEach(p=>p.innerHTML='');$$('#felt .seat').forEach(s=>s.classList.remove('jk'));
   const suits=['♠','♥','♣','♦'],ranks=['7','8','9','10','J','Q','K','A'];
   const deck=shuffle(suits.flatMap(s=>ranks.map(r=>({r,s}))));
   let seat=S.game.dealer??0,cnt=[0,0,0,0];
@@ -794,7 +794,7 @@ $('#doJack').onclick=async()=>{
     if(c.r==='J')break;
     seat=(seat+1)%4;
   }
-  $(`#felt .s${seat}`).classList.add('win');vib();
+  $(`#felt .s${seat}`).classList.add('jk');vib();
   $('#jackMsg').textContent=`الولد طلع عند ${pname(seat)} — هو الموزّع 🂫`;
   pendDealer=seat;$('#applyJack').disabled=false;busy=false;
 };
@@ -805,7 +805,7 @@ function fmtDate(t){try{return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-la
 function renderHist(){
   $('#histList').innerHTML=S.history.length?S.history.map((h,i)=>`<div class="card hg" data-i="${i}">
     <div class="hr"><div><div class="hn">${['a','b'].map(k=>`<span class="${h.winner===k?'w':''}">${h.winner===k?'♛ ':''}${esc(h.names[k])}</span>`).join(' <span style="color:var(--muted)">ضد</span> ')}</div><div class="hd">${fmtDate(h.end)} · ${h.rounds.length} جولة</div></div>
-    <div class="hs num"><span style="color:var(--A)">${h.tot.a}</span> - <span style="color:var(--B)">${h.tot.b}</span></div></div>
+    <div class="hs num"><span style="color:var(--B)">${h.tot.b}</span> - <span style="color:var(--A)">${h.tot.a}</span></div></div>
     <div class="det">${h.rounds.map((r,j)=>`<div class="rr"><span class="ri">${j+1}</span><span class="rv num" style="font-size:16px">${r.a}</span><span class="rv num" style="font-size:16px">${r.b}</span><span class="tags">${r.tags.map(x=>`<em>${esc(x)}</em>`).join('')}</span></div>`).join('')}</div></div>`).join('')
     :'<div class="card empty"><span>♣</span>لا توجد صكات منتهية بعد</div>';
 }
