@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21, cache: gradle }
+        with: { distribution: temurin, java-version: 21 }
       - name: Prepare project
         working-directory: apps/baloot
         run: npm ci && npm run android
