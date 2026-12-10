@@ -1,0 +1,8 @@
+{
+  "appId": "com.abusaud.baloot",
+  "appName": "حاسبة البلوت",
+  "webDir": "www",
+  "backgroundColor": "#05201aff",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
+  "plugins": { "SystemBars": { "style": "DARK" } }
+}

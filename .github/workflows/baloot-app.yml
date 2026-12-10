@@ -1,0 +1,26 @@
+name: Build Baloot app
+on:
+  push:
+    branches: [baloot-app]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Prepare project
+        working-directory: apps/baloot
+        run: npm ci && npm run android
+      - name: Build unsigned APK
+        working-directory: apps/baloot/android
+        run: chmod +x gradlew && ./gradlew --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baloot-unsigned
+          path: apps/baloot/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
