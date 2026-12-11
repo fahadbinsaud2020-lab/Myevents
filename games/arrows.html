@@ -93,6 +93,13 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .rk{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:15px;background:rgba(127,135,170,.18);flex:none}
 .rk.r1{background:#f5c33b;color:#5a3d00}.rk.r2{background:#cfd4de;color:#3a4050}.rk.r3{background:#e2a06a;color:#4a2508}
 .lb .nm{flex:1 1 40%;font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .who{flex:1 1 40%;display:flex;flex-direction:column;min-width:0}
+.lb .who .nm{flex:none}
+.lb .seen{font-size:13px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+.lb .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.2);flex:none}
+.lb .dot.live{animation:livePulse 1.6s infinite}
+.lb .fire{color:#e8590c}
+@keyframes livePulse{50%{box-shadow:0 0 0 6px rgba(34,197,94,0)}}
 .lb .sc{flex:0 0 auto;max-width:50%;overflow:hidden;font-weight:800;font-size:15px;color:var(--muted);white-space:nowrap;direction:ltr}
 .lb .st{color:#f2b01e;letter-spacing:-2px}
 .empty{padding:26px 10px;text-align:center;color:var(--muted);font-weight:700;line-height:1.7}
@@ -252,7 +259,7 @@ const store={get(k,d){try{const v=localStorage.getItem('fakk_'+k);return v==null
 /* ضع هنا رابط تطبيق Apps Script بعد نشره (Deploy → Web app) */
 const API='https://script.google.com/macros/s/AKfycbz8dLyhg4-Y_Qx88Bh4GQ1NRzARclKpIUC5-iTwbv7kDErW1rpT7RNXRF8FucSV3ooi9g/exec';
 
-const DEF={name:'',pid:'',level:1,hints:5,stars:{},sound:true,vib:true,theme:0,guides:false,dailyTry:{},seenHow:false,seenSafe:false,streak:0,bestPer:0,fails:{},used:{},lastSp:[],lastFx:''};
+const DEF={name:'',pid:'',level:1,hints:5,stars:{},sound:true,vib:true,theme:0,guides:false,dailyTry:{},seenHow:false,seenSafe:false,streak:0,bestPer:0,fails:{},used:{},lastSp:[],lastFx:'',lastPing:0};
 const S={};for(const k in DEF)S[k]=store.get(k,DEF[k]);
 const save=()=>{for(const k in S)store.set(k,S[k])};
 if(!S.pid){S.pid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);save()}
@@ -743,7 +750,7 @@ function needName(fn){if(S.name){fn();return}afterName=fn;$('#nameIn').value='';
 $('#nameForm').onsubmit=e=>{e.preventDefault();
   const v=$('#nameIn').value.replace(/\s+/g,' ').trim();
   if(v.length<2){$('#nameErr').textContent='اكتب اسمًا من حرفين على الأقل';return}
-  S.name=v;save();close('mName');renderSet();
+  S.name=v;save();close('mName');renderSet();S.lastPing=0;ping();
   if(S.level>1||totalStars())apiPost({type:'progress',id:S.pid,name:S.name,level:S.level-1,total:totalStars()});
   const f=afterName;afterName=null;if(f)f()};
 $('#btnEditName').onclick=()=>{close('mSet');afterName=null;$('#nameIn').value=S.name;$('#nameErr').textContent='';open('mName')};
@@ -911,6 +918,25 @@ function fmt(s){s=Math.max(0,s|0);return Math.floor(s/60)+':'+String(s%60).padSt
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function apiPost(o){if(!API||!o.name)return;try{fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)}).catch(()=>{})}catch(e){}}
 let boardCache={t:0,data:null};
+/* عدّ عربي: 1 دقيقة، 2 دقيقتين، 3-10 دقائق، 11+ دقيقة */
+function cnt(n,one,two,few,many){return n===1?one:n===2?two:n<=10?n+' '+few:n+' '+many}
+function seenText(ms){
+  if(!ms)return null;
+  const now=new Date(),t=new Date(+ms),min=Math.floor((now-t)/60000);
+  const dayStart=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  const days=Math.round((dayStart(now)-dayStart(t))/864e5);
+  if(min<10)return{txt:'يلعب الآن',dot:'live'};
+  if(min<60)return{txt:'قبل '+cnt(min,'دقيقة','دقيقتين','دقائق','دقيقة'),dot:'on'};
+  if(days===0)return{txt:'قبل '+cnt(Math.floor(min/60),'ساعة','ساعتين','ساعات','ساعة'),dot:'on'};
+  if(days===1)return{txt:'أمس'};
+  if(days<7)return{txt:'قبل '+cnt(days,'يوم','يومين','أيام','يومًا')};
+  return{txt:'اشتقنا لك 👋'};
+}
+/* تسجيل «آخر دخول» عند فتح اللعبة (مرة كل 10 دقائق على الأكثر) */
+function ping(){if(!API||!S.name)return;const n=Date.now();
+  if(S.lastPing&&n-S.lastPing<6e5)return;S.lastPing=n;save();
+  apiPost({type:'seen',id:S.pid,name:S.name})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ping()});
 async function openBoard(tab){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.b===tab));
   open('mBoard');const box=$('#board');
@@ -928,11 +954,16 @@ async function openBoard(tab){
     const st=Math.max(0,Math.min(3,Math.round(+r.stars)||0));
     const sc=tab==='day'?(r.done===false||!st?'لم يُكمل':'<span class="st">'+'★'.repeat(st)+'</span> '+fmt(+r.secs))
       :'م '+esc(r.level)+' · <span class="st">★</span>'+esc(r.total);
-    return '<div class="lb'+me+'"><span class="rk'+rk+'">'+(i+1)+'</span><span class="nm">'+esc(r.name||'بدون اسم')+'</span><span class="sc">'+sc+'</span></div>'}).join('');
+    let who='<span class="nm">'+esc(r.name||'بدون اسم')+'</span>';
+    if(tab==='all'){const sn=seenText(r.seen),bits=[];
+      if(sn)bits.push((sn.dot?'<i class="dot'+(sn.dot==='live'?' live':'')+'"></i>':'')+sn.txt);
+      const sk=Math.round(+r.streak)||0;if(sk>=2)bits.push('<span class="fire">🔥 '+cnt(sk,'يوم','يومين','أيام','يومًا')+'</span>');
+      if(bits.length)who='<span class="who">'+who+'<span class="seen">'+bits.join(' · ')+'</span></span>'}
+    return '<div class="lb'+me+'"><span class="rk'+rk+'">'+(i+1)+'</span>'+who+'<span class="sc">'+sc+'</span></div>'}).join('');
 }
 
 const ro=new ResizeObserver(layout);ro.observe(wrap);
-applyTheme();renderHome();
+applyTheme();renderHome();ping();
 }
 </script>
 </body>
