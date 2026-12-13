@@ -233,8 +233,8 @@ input{font:inherit}
     <h3>الصوت</h3>
     <div class="lbl">إعلان النتيجة صوتيًا بعد كل جولة</div>
     <div class="seg" id="segSound"><button data-v="1">مفعّل</button><button data-v="0">متوقف</button></div>
-    <div class="lbl">عبارات التشجيع</div>
-    <div class="seg" id="segPhr"><button data-v="1">مع العبارات</button><button data-v="0">النتيجة فقط</button></div>
+    <div class="lbl">عبارات التشجيع بصوتي</div>
+    <div class="seg" id="segPhr"><button data-v="1">مع عباراتي</button><button data-v="0">النتيجة فقط</button></div>
     <div class="lbl">سرعة القراءة</div>
     <div class="seg" id="segRate"><button data-v="0.85">هادئة</button><button data-v="1">عادية</button><button data-v="1.2">سريعة</button></div>
     <div class="lbl">صوت القارئ</div>
@@ -377,7 +377,7 @@ const PJ=[['sra','سرا'],['f50','خمسين'],['m100','مية'],['m400','أر�
 const MULT={hokm:[[1,'عادي'],[2,'دبل'],[3,'ثري'],[4,'فور'],[5,'قهوة']],sun:[[1,'عادي'],[2,'دبل']]};
 const MNAME={2:'دبل',3:'ثري',4:'فور',5:'قهوة'};
 
-function defaults(){return{settings:{target:152,useNames:false,vib:true,sound:true,phrases:false,rate:0.95,voice:'',v2:1},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
+function defaults(){return{settings:{target:152,useNames:false,vib:true,sound:true,phrases:true,rate:0.95,voice:'',v2:1,v3:1,v4:1},players:['','','',''],teamNames:{a:'',b:''},tally:{a:0,b:0},game:newGame(null),history:[]}}
 function newGame(dealer){return{id:Date.now(),start:Date.now(),rounds:[],dealer:dealer,over:false,winner:null}}
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -387,6 +387,7 @@ S.settings=Object.assign(D.settings,S.settings||{});S.players=(S.players||D.play
 S.teamNames=Object.assign({a:'',b:''},S.teamNames||{});S.tally=Object.assign({a:0,b:0},S.tally||{});
 delete S.settings.myVoice;
 if(!S.settings.v3){S.settings.phrases=false;S.settings.v3=1}
+if(!S.settings.v4){S.settings.phrases=true;S.settings.v4=1}
 S.game=S.game||newGame(null);S.history=S.history||[];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
@@ -513,8 +514,8 @@ function openSheet(edit=null,focus){
   renderSheet();$('#back').classList.add('on');$('#sheet').classList.add('on');
 }
 function closeSheet(){$('#back').classList.remove('on');$('#sheet').classList.remove('on')}
-$('#addRound').onclick=()=>openSheet();$('#sClose').onclick=closeSheet;$('#back').onclick=closeSheet;
-$$('.team').forEach(el=>el.addEventListener('click',()=>{if(!S.game.over)openSheet(null,el.dataset.t)}));
+$('#addRound').onclick=()=>{openSheet();greet()};$('#sClose').onclick=closeSheet;$('#back').onclick=closeSheet;
+$$('.team').forEach(el=>el.addEventListener('click',()=>{if(!S.game.over){openSheet(null,el.dataset.t);greet()}}));
 
 function segHTML(items,cur){return items.map(([v,t])=>`<button data-v="${v}" class="${String(v)===String(cur)?'on':''}">${esc(t)}</button>`).join('')}
 function extrasSummary(){
@@ -660,17 +661,34 @@ function speakP(text){return new Promise(res=>{
   try{const u=new SpeechSynthesisUtterance(text);u.lang=arVoice?arVoice.lang:'ar-SA';if(arVoice)u.voice=arVoice;u.rate=S.settings.rate||1;
     let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=fin;u.onerror=fin;setTimeout(fin,1500+text.length*120);speechSynthesis.speak(u)}catch(e){res()}})}
 const numTok=n=>[{t:nw(n)}];
-const teamTok=k=>[{t:teamLabel(k)}];
-let playId=0;
+/* مقاطع بصوت أبو سعود (games/baloot-voice): أرحب، لنا، لهم، وعبارتا التشجيع */
+const VOICE=['arhab','lana','lahum','cheer1','cheer2'];
+const clipBuf={},clipRaw={};
+const actx=()=>{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;const ac=chime.ac||(chime.ac=new C());if(ac.state==='suspended')ac.resume();return ac};
+function prefetchClips(){if(location.protocol==='file:'&&!window.__clipTest)return;VOICE.forEach(n=>{if(!clipRaw[n])clipRaw[n]=fetch(`baloot-voice/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)})}
+async function getBuf(n){
+  if(clipBuf[n]!==undefined)return clipBuf[n];const ac=actx();if(!ac)return null;
+  prefetchClips();const ab=await(clipRaw[n]||Promise.resolve(null));
+  if(!ab)return null;
+  try{clipBuf[n]=await new Promise((res,rej)=>ac.decodeAudioData(ab.slice(0),res,rej))}catch(e){clipBuf[n]=null}
+  return clipBuf[n];
+}
+function playBuf(b){return new Promise(res=>{const ac=actx();const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.onended=res;s.start();setTimeout(res,b.duration*1000+400)})}
+const teamTok=k=>plain()?[{c:k==='a'?'lana':'lahum',t:teamLabel(k)}]:[{t:teamLabel(k)}];
+let playId=0,lastCheer='';
 async function playSeq(toks){
   const id=++playId;try{speechSynthesis.cancel()}catch(e){}
-  const steps=[];toks.forEach(k=>{
+  const bufs=await Promise.all(toks.map(k=>k.c?getBuf(k.c):null));
+  const steps=[];toks.forEach((k,i)=>{
     if(k.pause){steps.push({p:k.pause});return}
+    if(bufs[i]){steps.push({b:bufs[i]});return}
+    if(!k.t)return;
     const last=steps[steps.length-1];if(last&&last.t!=null)last.t+=' '+k.t;else steps.push({t:k.t});
   });
   for(const s of steps){if(id!==playId)return;
-    if(s.p)await sleep(s.p);else if(s.t&&s.t.trim())await speakP(s.t);}
+    if(s.p)await sleep(s.p);else if(s.b)await playBuf(s.b);else if(s.t&&s.t.trim())await speakP(s.t);}
 }
+function greet(){if(!S.settings.sound)return;playSeq([{c:'arhab',t:''}])}
 function announce(r,before){
   if(!S.settings.sound)return;chime();
   const g=S.game,t=totals(),T=S.settings.target,P={pause:260},p2={pause:120};
@@ -678,20 +696,9 @@ function announce(r,before){
     setTimeout(()=>playSeq([{t:pick(tx.champ(w))},P,{t:'النتيجة النهائية'},p2,...teamTok(w),...numTok(t[w]),p2,...teamTok(l),...numTok(t[l])]),350);return}
   const toks=[...teamTok('a'),...numTok(t.a),p2,...teamTok('b'),...numTok(t.b)];
   if(S.settings.phrases){
-    const rw=r.a>r.b?'a':r.b>r.a?'b':null,lw=rw?other(rw):null;let p='';
-    if(r.tags.includes('كبوت')&&rw)p=pick(tx.kaboot(rw));
-    else if(r.tags.includes('خسرانة')&&rw)p=pick(tx.khas(rw));
-    else if(rw&&r.tags.some(x=>/دبل|ثري|فور/.test(x)))p=pick(tx.dbl(rw));
-    else{
-      const crossed=['a','b'].find(k=>before[k]<100&&t[k]>=100);
-      const near=['a','b'].filter(k=>T-t[k]<=20&&T-t[k]>0).sort((x,y)=>t[y]-t[x])[0];
-      if(crossed)p=pick(tx.hundred(crossed));
-      else if(near)p=pick(tx.near(near,T-t[near]));
-      else if(rw&&r[rw]>=20)p=pick(tx.big(rw));
-      else if(rw&&t[rw]<t[lw]&&Math.random()<.5)p=pick(PH.lose);
-      else if(rw)p=pick(PH.win);
-    }
-    if(p)toks.push(P,{t:p});
+    // عبارة تشجيع بصوت أبو سعود، بالتناوب بين العبارتين
+    const c=lastCheer==='cheer1'?'cheer2':lastCheer==='cheer2'?'cheer1':pick(['cheer1','cheer2']);lastCheer=c;
+    toks.push(P,{c,t:''});
   }
   setTimeout(()=>playSeq(toks),300);
 }
@@ -796,7 +803,7 @@ function renderSet(){
   $('#targetIn').style.display=custom?'':'none';$('#targetIn').value=S.settings.target;
   $('#segVib').innerHTML=segHTML([['1','مفعّل'],['0','متوقف']],S.settings.vib?'1':'0');
   $('#segSound').innerHTML=segHTML([['1','مفعّل'],['0','متوقف']],S.settings.sound?'1':'0');
-  $('#segPhr').innerHTML=segHTML([['1','مع العبارات'],['0','النتيجة فقط']],S.settings.phrases?'1':'0');
+  $('#segPhr').innerHTML=segHTML([['1','مع عباراتي'],['0','النتيجة فقط']],S.settings.phrases?'1':'0');
   loadVoices();renderVoices();
   $('#segRate').innerHTML=segHTML([['0.85','هادئة'],['1','عادية'],['1.2','سريعة']],String(S.settings.rate||1));
 }
