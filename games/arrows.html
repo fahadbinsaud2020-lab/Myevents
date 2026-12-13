@@ -981,6 +981,7 @@ const GAME_URL=/^https?:/.test(location.protocol)&&!/claude|usercontent/.test(lo
 const normN=v=>String(v||'').trim().replace(/\s+/g,' ').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
 const isMe=r=>r.id===S.pid||normN(r.name)===normN(S.name);
 const ord=n=>['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر'][n-1]||('رقم '+n);
+const rtl=n=>'\u2068'+n+'\u2069'; // عزل اتجاه الاسم داخل السطر العربي
 function openWa(text){const u='https://wa.me/?text='+encodeURIComponent(text);
   const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 async function getBoard(force){
@@ -1004,10 +1005,10 @@ async function remind(){
   const done=(d.daily||[]).filter(r=>r.done),doneN=new Set((d.daily||[]).map(r=>normN(r.name)));
   const medal=['🥇','🥈','🥉'];
   let t='🏹 *تحدي اليوم في «فكّ الأسهم»*\n';
-  if(done.length)t+=done.slice(0,10).map((r,i)=>(medal[i]||(i+1)+'.')+' '+r.name+' — '+'⭐'.repeat(Math.max(1,Math.min(3,r.stars)))+' '+fmt(r.secs)).join('\n')+'\n';
+  if(done.length)t+=done.slice(0,10).map((r,i)=>'\u200F'+(medal[i]||(i+1)+'.')+' '+rtl(r.name)+' — '+'⭐'.repeat(Math.max(1,Math.min(3,r.stars)))+' '+fmt(r.secs)).join('\n')+'\n';
   else t+='ما أحد خلّصه للحين! مين يكون الأول؟ 👀\n';
   const wait=(d.overall||[]).filter(r=>!doneN.has(normN(r.name))&&!isMe(r)&&r.seen&&Date.now()-r.seen<30*864e5).map(r=>r.name).slice(0,8);
-  if(wait.length)t+='\nلسا ما لعبوا: '+wait.join('، ')+' 👀\n';
+  if(wait.length)t+='\nلسا ما لعبوا: '+wait.map(rtl).join('، ')+' 👀\n';
   t+='\nمحاولة وحدة بس، وراح ينتهي اليوم ⏳👇\n'+GAME_URL;
   openWa(t);
 }
