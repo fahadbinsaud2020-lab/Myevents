@@ -464,7 +464,7 @@ $('#namesToggle').onclick=()=>{
   if(!S.settings.useNames&&!S.players.some(p=>p.trim())&&!S.teamNames.a.trim()&&!S.teamNames.b.trim()){toast('أضف أسماء اللاعبين من القرعة أو الإعدادات');}
   S.settings.useNames=!S.settings.useNames;save();renderGame();
 };
-$('#soundBtn').onclick=()=>{S.settings.sound=!S.settings.sound;save();renderGame();if(S.settings.sound){chime();say('الصوت شغّال',true)}else{try{speechSynthesis.cancel()}catch(e){}toast('تم كتم الصوت')}};
+$('#soundBtn').onclick=()=>{S.settings.sound=!S.settings.sound;save();renderGame();if(S.settings.sound){chime();say('الصوت شغّال',true)}else{stopAll();toast('تم كتم الصوت')}};
 let arrowAng=null;
 function setArrow(){
   const d=S.game.dealer,el=$('#dArrow');el.classList.toggle('none',d==null);
@@ -481,21 +481,21 @@ $('#dealerBtn').onclick=async()=>{
 $('#undoBtn').onclick=async()=>{
   const g=S.game;if(!g.rounds.length)return;
   const ok=await ask('تراجع عن آخر جولة؟','',[{t:'نعم، تراجع',v:1,cls:'primary'},{t:'إلغاء',v:0}]);
-  if(!ok)return;reopen();const r=g.rounds.pop();if(r.dealer!=null)g.dealer=r.dealer;save();renderGame();toast('تم التراجع');
+  if(!ok)return;stopAll();reopen();const r=g.rounds.pop();if(r.dealer!=null)g.dealer=r.dealer;save();renderGame();toast('تم التراجع');
 };
 function reopen(){const g=S.game;if(!g.over)return;S.tally[g.winner]=Math.max(0,S.tally[g.winner]-1);S.history=S.history.filter(h=>h.id!==g.id);g.over=false;g.winner=null}
 async function startNew(confirmIt){
   if(confirmIt&&S.game.rounds.length&&!S.game.over){
     const ok=await ask('بدء صكة جديدة؟','الصكة الحالية لم تنتهِ وستُحذف جولاتها',[{t:'نعم، صكة جديدة',v:1,cls:'primary'},{t:'إلغاء',v:0}]);if(!ok)return;
   }
-  S.game=newGame(S.game.dealer);save();renderGame();toast('بدأت صكة جديدة');
+  stopAll();S.game=newGame(S.game.dealer);save();renderGame();toast('بدأت صكة جديدة');
 }
 $('#newGameBtn').onclick=()=>startNew(true);$('#overNew').onclick=()=>startNew(false);
 $('#roundList').onclick=async e=>{
   const row=e.target.closest('.rr');if(!row)return;const i=+row.dataset.i;
   const v=await ask(`الجولة ${i+1}`,'',[{t:'تعديل',v:'e',cls:'primary'},{t:'حذف',v:'d',cls:'danger'},{t:'إلغاء',v:0}]);
   if(v==='e')openSheet(i);
-  if(v==='d'){reopen();S.game.rounds.splice(i,1);save();checkWin();renderGame();toast('حُذفت الجولة')}
+  if(v==='d'){stopAll();reopen();S.game.rounds.splice(i,1);save();checkWin();renderGame();toast('حُذفت الجولة')}
 };
 
 /* ---------- round sheet ---------- */
@@ -673,7 +673,13 @@ async function getBuf(n){
   try{clipBuf[n]=await new Promise((res,rej)=>ac.decodeAudioData(ab.slice(0),res,rej))}catch(e){clipBuf[n]=null}
   return clipBuf[n];
 }
-function playBuf(b){return new Promise(res=>{const ac=actx();const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.onended=res;s.start();setTimeout(res,b.duration*1000+400)})}
+const liveSrc=new Set();let annTimer=null;
+function playBuf(b){return new Promise(res=>{const ac=actx();const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);liveSrc.add(s);s.onended=()=>{liveSrc.delete(s);res()};s.start();setTimeout(res,b.duration*1000+400)})}
+function stopAll(){ // يوقف كل الأصوات: المقاطع والقارئ الآلي وأي إعلان منتظر
+  playId++;clearTimeout(annTimer);annTimer=null;
+  liveSrc.forEach(s=>{try{s.stop()}catch(e){}});liveSrc.clear();
+  try{speechSynthesis.cancel()}catch(e){}
+}
 const teamTok=k=>plain()?[{c:k==='a'?'lana':'lahum',t:teamLabel(k)}]:[{t:teamLabel(k)}];
 let playId=0,lastCheer='';
 async function playSeq(toks){
@@ -693,14 +699,14 @@ function announce(r,before){
   if(!S.settings.sound)return;chime();
   const g=S.game,t=totals(),T=S.settings.target,P={pause:260},p2={pause:120};
   if(g.over){const w=g.winner,l=other(w);
-    setTimeout(()=>playSeq([plain()?{c:w==='a'?'qamat_a':'qamat_b',t:pick(tx.champ(w))}:{t:pick(tx.champ(w))},P,{t:'النتيجة النهائية'},p2,...teamTok(w),...numTok(t[w]),p2,...teamTok(l),...numTok(t[l])]),350);return}
+    annTimer=setTimeout(()=>playSeq([plain()?{c:w==='a'?'qamat_a':'qamat_b',t:pick(tx.champ(w))}:{t:pick(tx.champ(w))},P,{t:'النتيجة النهائية'},p2,...teamTok(w),...numTok(t[w]),p2,...teamTok(l),...numTok(t[l])]),350);return}
   const toks=[...teamTok('a'),...numTok(t.a),p2,...teamTok('b'),...numTok(t.b)];
   if(S.settings.phrases){
     // عبارة تشجيع بصوت أبو سعود، بالتناوب بين العبارتين
     const c=lastCheer==='cheer1'?'cheer2':lastCheer==='cheer2'?'cheer1':pick(['cheer1','cheer2']);lastCheer=c;
     toks.push(P,{c,t:''});
   }
-  setTimeout(()=>playSeq(toks),300);
+  annTimer=setTimeout(()=>playSeq(toks),300);
 }
 /* ---------- win ---------- */
 function checkWin(celebrate){
