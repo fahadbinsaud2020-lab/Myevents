@@ -639,7 +639,7 @@ const tx={
   khas:k=>[`خسرانة! والنقاط كلها ${lam(k)}`,'خسرانة، المشتري طاح'],
   dbl:k=>[`المضاعفة والجولة كاملة ${lam(k)}`],
   big:k=>plain()?(k==='a'?['جولة قوية، شد حيل يا الذيب','يا سلام، هذي الجولة اللي نبيها']:['جولة قوية لهم، انتبهوا']):[`جولة قوية، ${teamLabel(k)} شدّوا حيلهم`],
-  champ:k=>plain()?[k==='a'?'قامت عليكم':'قامت علينا']:[`قامت على ${teamLabel(other(k))}`]
+  champ:k=>plain()?[k==='a'?'قامت عليهم':'قامت علينا']:[`قامت على ${teamLabel(other(k))}`]
 };
 let arVoice=null,lastSay='';
 let allVoices=[];
@@ -662,7 +662,7 @@ function speakP(text){return new Promise(res=>{
     let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=fin;u.onerror=fin;setTimeout(fin,1500+text.length*120);speechSynthesis.speak(u)}catch(e){res()}})}
 const numTok=n=>[{t:nw(n)}];
 /* مقاطع بصوت أبو سعود (games/baloot-voice): أرحب، لنا، لهم، وعبارتا التشجيع */
-const VOICE=['arhab','lana','lahum','cheer1','cheer2'];
+const VOICE=['arhab','lana','lahum','cheer1','cheer2','qamat_a','qamat_b'];
 const clipBuf={},clipRaw={};
 const actx=()=>{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;const ac=chime.ac||(chime.ac=new C());if(ac.state==='suspended')ac.resume();return ac};
 function prefetchClips(){if(location.protocol==='file:'&&!window.__clipTest)return;VOICE.forEach(n=>{if(!clipRaw[n])clipRaw[n]=fetch(`baloot-voice/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)})}
@@ -693,7 +693,7 @@ function announce(r,before){
   if(!S.settings.sound)return;chime();
   const g=S.game,t=totals(),T=S.settings.target,P={pause:260},p2={pause:120};
   if(g.over){const w=g.winner,l=other(w);
-    setTimeout(()=>playSeq([{t:pick(tx.champ(w))},P,{t:'النتيجة النهائية'},p2,...teamTok(w),...numTok(t[w]),p2,...teamTok(l),...numTok(t[l])]),350);return}
+    setTimeout(()=>playSeq([plain()?{c:w==='a'?'qamat_a':'qamat_b',t:pick(tx.champ(w))}:{t:pick(tx.champ(w))},P,{t:'النتيجة النهائية'},p2,...teamTok(w),...numTok(t[w]),p2,...teamTok(l),...numTok(t[l])]),350);return}
   const toks=[...teamTok('a'),...numTok(t.a),p2,...teamTok('b'),...numTok(t.b)];
   if(S.settings.phrases){
     // عبارة تشجيع بصوت أبو سعود، بالتناوب بين العبارتين
