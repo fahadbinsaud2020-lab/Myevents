@@ -676,7 +676,7 @@ function announce(r,before){
   const g=S.game,t=totals(),T=S.settings.target,P={pause:260},p2={pause:120};
   if(g.over){const w=g.winner,l=other(w);
     setTimeout(()=>playSeq([{t:pick(tx.champ(w))},P,{t:'النتيجة النهائية'},p2,...teamTok(w),...numTok(t[w]),p2,...teamTok(l),...numTok(t[l])]),350);return}
-  const toks=[...teamTok('a'),...numTok(r.a),p2,...teamTok('b'),...numTok(r.b),P,{t:'المجموع'},p2,...teamTok('a'),...numTok(t.a),p2,...teamTok('b'),...numTok(t.b)];
+  const toks=[...teamTok('a'),...numTok(t.a),p2,...teamTok('b'),...numTok(t.b)];
   if(S.settings.phrases){
     const rw=r.a>r.b?'a':r.b>r.a?'b':null,lw=rw?other(rw):null;let p='';
     if(r.tags.includes('كبوت')&&rw)p=pick(tx.kaboot(rw));
