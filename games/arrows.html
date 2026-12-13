@@ -981,7 +981,7 @@ const GAME_URL=/^https?:/.test(location.protocol)&&!/claude|usercontent/.test(lo
 const normN=v=>String(v||'').trim().replace(/\s+/g,' ').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
 const isMe=r=>r.id===S.pid||normN(r.name)===normN(S.name);
 const ord=n=>['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر'][n-1]||('رقم '+n);
-const rtl=n=>'\u2068'+n+'\u2069'; // عزل اتجاه الاسم داخل السطر العربي
+const rtl=n=>'\u200F'+n+'\u200F'; // علامة RLM قبل الاسم وبعده: تُبقي الفواصل العربية في مكانها (واتساب لا يدعم العزل)
 function openWa(text){const u='https://wa.me/?text='+encodeURIComponent(text);
   const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 async function getBoard(force){
