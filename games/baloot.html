@@ -694,7 +694,9 @@ async function playSeq(toks){
   for(const s of steps){if(id!==playId)return;
     if(s.p)await sleep(s.p);else if(s.b)await playBuf(s.b);else if(s.t&&s.t.trim())await speakP(s.t);}
 }
-function greet(){if(!S.settings.sound)return;playSeq([{c:'arhab',t:''}])}
+let greetedId=null;
+function greet(){ // «أرحب» مرة وحدة بس في بداية كل صكة
+  const g=S.game;if(!S.settings.sound||g.rounds.length||greetedId===g.id)return;greetedId=g.id;playSeq([{c:'arhab',t:''}])}
 function announce(r,before){
   if(!S.settings.sound)return;chime();
   const g=S.game,t=totals(),T=S.settings.target,P={pause:260},p2={pause:120};
