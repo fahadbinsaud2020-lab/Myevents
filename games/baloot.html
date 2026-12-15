@@ -617,7 +617,7 @@ function keyQuick(k){
   if(n==='0'||n.length===2){ // الرقم اكتمل: انتقل تلقائيًا
     if(f==='a'){R.focus='b'}
     else if(R.q.a===''){R.focus='a'}
-    else{R.auto=true;clearTimeout(autoT);autoT=setTimeout(()=>{if(R&&R.auto){R.auto=false;$('#saveRound').click()}},900)}
+    else{R.auto=true;clearTimeout(autoT);autoT=setTimeout(()=>{if(R&&R.auto){R.auto=false;$('#saveRound').click()}},450)}
   }
 }
 function key(k){
@@ -641,8 +641,8 @@ $('#saveRound').onclick=()=>{
   }else{r.dealer=g.dealer;if(g.dealer!=null)g.dealer=(g.dealer+1)%4;g.rounds.push(r)}
   if(r.qahwa){const tot=totals();const need=S.settings.target-(tot[r.qahwa]-r[r.qahwa]);r[r.qahwa]=Math.max(need,r[r.qahwa])}
   const isNew=R.edit==null,before=(()=>{const t=totals();return{a:t.a-r.a,b:t.b-r.b}})();
-  vib();save();closeSheet();renderGame();checkWin(true);
-  if(!S.game.over)toast('✓ سُجّلت الجولة');
+  vib();save();closeSheet();renderGame();const cw=checkWin(true);
+  if(!S.game.over&&cw!=='tie')toast('✓ سُجّلت الجولة');
   if(isNew||S.game.over)announce(r,before);
 };
 /* ---------- voice ---------- */
@@ -747,7 +747,8 @@ function checkWin(celebrate){
   const g=S.game;if(g.over||!g.rounds.length)return;
   const t=totals(),T=S.settings.target,last=g.rounds[g.rounds.length-1];let w=null;
   if(last.qahwa)w=last.qahwa;
-  else if(t.a>=T||t.b>=T)w=t.a>t.b?'a':t.b>t.a?'b':(last.buyer||'a');
+  else if((t.a>=T||t.b>=T)&&t.a!==t.b)w=t.a>t.b?'a':'b'; // تعادل فوق الحد: يستمر اللعب
+  if(!w&&t.a===t.b&&t.a>=T){if(celebrate)toast(`تعادل ${t.a} — يستمر اللعب`);return 'tie'}
   if(!w)return;
   g.over=true;g.winner=w;S.tally[w]++;
   S.history.unshift({id:g.id,end:Date.now(),winner:w,tot:t,names:{a:teamLabel('a'),b:teamLabel('b')},rounds:g.rounds.map(r=>({a:r.a,b:r.b,tags:r.tags}))});
