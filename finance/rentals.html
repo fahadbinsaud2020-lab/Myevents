@@ -355,7 +355,7 @@ function viewHome() {
     <button class="stat" onclick="payFilter='due';go('pays')"><small>مستحق خلال ٣٠ يوماً</small><b>${N(money(sum(soon)))}</b><span>${soon.length} دفعة · ${esc(cur())}</span></button>
     <button class="stat ok" onclick="payFilter='paid';go('pays')"><small>المحصّل هذا الشهر</small><b>${N(money(collected))}</b><span>${esc(cur())}</span></button>
     <button class="stat" onclick="go('contracts')"><small>عقود تنتهي خلال ٦٠ يوماً</small><b>${expiring.length}</b><span>${expiring.length ? 'أقربها ' + fmtD(expiring[0].end) : 'لا يوجد'}</span></button></div>
-  <h2>الدفعات المتأخرة</h2><div class="list">${overdue.length ? overdue.slice(0, 8).map(p => payRow(p, false)).join('') : empty('لا توجد دفعات متأخرة')}</div>
+  <h2 style="display:flex;justify-content:space-between;align-items:center">الدفعات المتأخرة${overdue.length ? `<button class="btn gold" style="padding:6px 14px;font-size:.85rem" onclick="remindAll()">🔔 تذكير المتأخرين</button>` : ''}</h2><div class="list">${overdue.length ? overdue.slice(0, 8).map(p => payRow(p, false)).join('') : empty('لا توجد دفعات متأخرة')}</div>
   <h2>القادمة خلال ٣٠ يوماً</h2><div class="list">${soon.length ? soon.slice(0, 8).map(p => payRow(p, false)).join('') : empty('لا توجد دفعات قادمة قريباً')}</div>
   ${expiring.length ? `<h2>عقود قاربت على الانتهاء</h2><div class="list">${expiring.map(c => `<button class="row" onclick="contractDetail('${c.id}')"><div class="r-main"><b>${esc(c.tenant)}</b><small>${esc(unitLabel(unitOf(c.unitId)))}</small></div><div class="r-side"><b>${N(fmtD(c.end))}</b><span class="tag partial">بعد ${diffDays(t, c.end)} يوم</span></div></button>`).join('')}</div>` : ''}`;
 }
@@ -387,7 +387,7 @@ function payDetail(id) {
   <div class="kv"><span>الوحدة</span><b>${esc(unitLabel(u))}</b><span>الاستحقاق</span><b>${N(fmtD(p.due))}</b><span>قيمة الدفعة</span><b>${N(money(p.amount))} ${esc(cur())}</b><span>المسدد</span><b>${N(money(p.paid))}</b><span>المتبقي</span><b>${N(money(remain(p)))}</b>${p.notes ? `<span>ملاحظات</span><b>${esc(p.notes)}</b>` : ''}</div>
   <div class="bar"><i style="width:${p.amount ? Math.min(100, p.paid / p.amount * 100) : 0}%"></i></div>
   ${DB.payments.some(x => x.id !== id && x.contractId === p.contractId && x.due === p.due) ? `<div class="hint" style="background:var(--amber-soft);color:#6b4a06">توجد دفعة أخرى بنفس تاريخ الاستحقاق لهذا العقد. <button class="btn sm gold" style="margin-top:6px" onclick="mergeForm('${p.contractId}','${p.due}')">دمجهما في دفعة واحدة</button></div>` : ''}
-  <div class="btns">${remain(p) > 0.005 && c ? `<button class="btn" onclick="receiveForm('${p.contractId}','${p.id}')">تسجيل سداد</button>` : ''}<button class="btn ghost" onclick="editPayment('${p.id}')">تعديل</button><button class="btn danger" onclick="delPayment('${p.id}')">حذف</button></div>${logHtml}`);
+  <div class="btns">${remain(p) > 0.005 && c ? `<button class="btn" onclick="receiveForm('${p.contractId}','${p.id}')">تسجيل سداد</button>` : ''}${st === 'overdue' && c ? `<button class="btn gold" onclick="remindForm('${p.contractId}')">🔔 تذكير بالسداد</button>` : ''}<button class="btn ghost" onclick="editPayment('${p.id}')">تعديل</button><button class="btn danger" onclick="delPayment('${p.id}')">حذف</button></div>${logHtml}`);
 }
 function payForm() {
   const cs = DB.contracts.filter(isActive); if (!cs.length) { toast('أضف عقداً أولاً'); return; }
@@ -616,7 +616,7 @@ function contractDetail(id) {
   <span>المدة</span><b>${N(fmtD(c.start))} ← ${N(fmtD(c.end))}</b><span>الإيجار السنوي</span><b>${N(money(c.annualRent))} ${esc(cur())}</b><span>السداد</span><b>${FREQ[c.freq].l} · ${N(money(r2(c.annualRent * FREQ[c.freq].m / 12)))}</b>${c.notes ? `<span>ملاحظات</span><b>${esc(c.notes)}</b>` : ''}</div>
   ${endInfo}${predInfo}
   <div class="bar"><i style="width:${total ? Math.min(100, paid / total * 100) : 0}%"></i></div><small style="color:var(--muted)">المسدد ${N(money(paid))} من ${N(money(total))}</small>
-  <div class="btns">${ps.some(p => remain(p) > 0.005) ? `<button class="btn gold" onclick="receiveForm('${id}','')">تسجيل سداد</button>` : ''}<button class="btn" onclick="payContract='${id}';payFilter='all';closeSheet();go('pays')">عرض الدفعات</button><button class="btn ghost" onclick="contractForm('${id}')">تعديل</button></div>
+  <div class="btns">${ps.some(p => remain(p) > 0.005) ? `<button class="btn gold" onclick="receiveForm('${id}','')">تسجيل سداد</button>` : ''}${lateOf(id).length ? `<button class="btn gold" onclick="remindForm('${id}')">🔔 تذكير بالسداد</button>` : ''}<button class="btn" onclick="payContract='${id}';payFilter='all';closeSheet();go('pays')">عرض الدفعات</button><button class="btn ghost" onclick="contractForm('${id}')">تعديل</button></div>
   <div class="btns">${act ? `<button class="btn gold" onclick="renewForm('${id}')">تجديد العقد</button><button class="btn ghost" onclick="endForm('${id}')">إنهاء العقد</button>` : succ ? `<button class="btn gold" onclick="contractDetail('${succ.id}')">عرض العقد الجديد</button>` : `<button class="btn ghost" onclick="reopenContract('${id}')">إعادة تفعيل</button>`}${pred ? `<button class="btn ghost" onclick="contractDetail('${pred.id}')">العقد السابق</button>` : ''}</div>
   <div class="btns"><button class="btn danger" onclick="delContract('${id}')">حذف العقد</button></div>`);
 }
@@ -949,6 +949,7 @@ function viewSettings() {
   <div class="two"><div><label>جوال المؤجّر</label><input id="s-ophone" inputmode="tel" value="${esc(s.ownerPhone || '')}"></div><div><label>العملة</label><input id="s-cur" value="${esc(s.currency || 'ريال')}"></div></div>
   <label>مفتاح الدولة للواتساب (بدون +)</label><input id="s-cc" inputmode="numeric" value="${esc(s.countryCode || '966')}">
   <label>سطر أسفل السند</label><input id="s-foot" value="${esc(s.footer || '')}" placeholder="مثال: جزاكم الله خيراً">
+  <label>عبارة إضافية في رسالة التذكير (اختياري)</label><input id="s-rem" value="${esc(s.remindNote || '')}" placeholder="مثال: نأمل التحويل على الحساب رقم ...">
   <div class="btns"><button class="btn" onclick="saveSettings()">حفظ الإعدادات</button></div></div>
   <h2>الربط مع Google Sheets</h2><div class="list" style="padding:6px 16px 18px"><label>رابط Apps Script (Web app)</label><input id="s-url" dir="ltr" value="${esc(CFG.url)}" placeholder="https://script.google.com/macros/s/…/exec"><label>المفتاح السري</label><input id="s-key" dir="ltr" value="${esc(CFG.key)}">
   <div class="btns"><button class="btn gold" onclick="saveCfg()">حفظ الربط وتحميل البيانات</button>${CFG.url ? '<button class="btn ghost" onclick="copyCfgLink()">نسخ رابط إعداد الأجهزة الأخرى</button>' : ''}</div><p style="color:var(--muted);font-size:.85rem;margin:10px 0 0">بدون رابط يعمل التطبيق على هذا الجهاز فقط. عند الربط لأول مرة تُرفع البيانات الموجودة إلى الشيت تلقائياً.</p></div>
@@ -956,7 +957,7 @@ function viewSettings() {
 }
 function saveSettings() {
   if (!guard()) return;
-  Object.assign(DB.settings, { owner:$('#s-owner').value.trim(), ownerPhone:$('#s-ophone').value.trim(), currency:$('#s-cur').value.trim() || 'ريال', countryCode:$('#s-cc').value.trim() || '966', footer:$('#s-foot').value.trim() });
+  Object.assign(DB.settings, { owner:$('#s-owner').value.trim(), ownerPhone:$('#s-ophone').value.trim(), currency:$('#s-cur').value.trim() || 'ريال', countryCode:$('#s-cc').value.trim() || '966', footer:$('#s-foot').value.trim(), remindNote:$('#s-rem').value.trim() });
   commit('settings'); toast('تم الحفظ');
 }
 function normUrl(u) {
@@ -1070,6 +1071,42 @@ function receiptMsg(r) {
   const c = contractOf(r.contractId), u = c && unitOf(c.unitId);
   const lines = r.allocations.map(a => `• دفعة ${fmtD(a.due)}: ${money(a.a)} ${cur()}${a.left > 0.005 ? ` (المتبقي ${money(a.left)})` : ' (مكتملة)'}`).join('\n');
   return `السلام عليكم ورحمة الله ${c ? c.tenant : ''}،\nتم استلام مبلغ ${money(r.amount)} ${cur()} إيجار ${unitLabel(u)} بتاريخ ${fmtD(r.date)}.\n${lines}\nسند القبض رقم ${r.receiptNo}.\nجزاكم الله خيراً.${DB.settings.owner ? '\n' + DB.settings.owner : ''}`;
+}
+
+/* ========== تذكير المتأخرين ========== */
+const lateOf = cid => DB.payments.filter(p => p.contractId === cid && pStatus(p) === 'overdue').sort((a, b) => a.due.localeCompare(b.due));
+function remLog() { try { return JSON.parse(localStorage.getItem('rt_remind') || '{}'); } catch (e) { return {}; } }
+function remMark(cid) { try { const l = remLog(); l[cid] = todayISO(); localStorage.setItem('rt_remind', JSON.stringify(l)); } catch (e) {} }
+function remindMsg(cid) {
+  const c = contractOf(cid), u = c && unitOf(c.unitId), ps = lateOf(cid), t = todayISO(); if (!c || !ps.length) return '';
+  const tot = r2(ps.reduce((a, p) => a + remain(p), 0));
+  const lines = ps.map(p => `• استحقاق ${fmtD(p.due)} (متأخرة ${diffDays(p.due, t)} يوم): ${money(remain(p))} ${cur()}${p.paid > 0.005 ? ` (المسدد ${money(p.paid)} من ${money(p.amount)})` : ''}`).join('\n');
+  const s = DB.settings;
+  return `السلام عليكم ورحمة الله وبركاته ${c.tenant}،\nنذكّركم بلطف بوجود ${ps.length > 1 ? 'دفعات إيجار متأخرة' : 'دفعة إيجار متأخرة'} على ${unitLabel(u)}:\n${lines}\n${ps.length > 1 ? 'إجمالي المتأخر: ' + money(tot) + ' ' + cur() + '\n' : ''}${s.remindNote ? s.remindNote + '\n' : ''}نأمل التكرم بالسداد في أقرب وقت، وإن كان السداد قد تم فنعتذر عن التذكير ونرجو إفادتنا.\nجزاكم الله خيراً${s.owner ? '\n' + s.owner : ''}`;
+}
+function remindForm(cid) {
+  const c = contractOf(cid); if (!c) return;
+  const ps = lateOf(cid); if (!ps.length) return toast('لا توجد دفعات متأخرة على هذا العقد');
+  const last = remLog()[cid], tot = r2(ps.reduce((a, p) => a + remain(p), 0));
+  sheet(`<h3>تذكير ${esc(c.tenant)}</h3><div class="kv"><span>الدفعات المتأخرة</span><b>${N(ps.length)}</b><span>إجمالي المتأخر</span><b>${N(money(tot))} ${esc(cur())}</b><span>الجوال</span><b>${c.phone ? N(c.phone) : '—'}</b>${last ? `<span>آخر تذكير</span><b>${N(fmtD(last))}</b>` : ''}</div>
+  ${c.phone ? '' : '<div class="hint" style="background:var(--amber-soft);color:#6b4a06">لا يوجد رقم جوال للمستأجر؛ سيُفتح الواتساب لاختيار جهة الاتصال يدوياً.</div>'}
+  <label>نص الرسالة (يمكن تعديله)</label><textarea id="rm-t" rows="10" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px">${esc(remindMsg(cid))}</textarea>
+  <div class="btns"><button class="btn" onclick="sendRemind('${cid}')">إرسال بالواتساب</button><button class="btn ghost" onclick="copyRemind()">نسخ النص</button></div>`);
+}
+function sendRemind(cid) {
+  const c = contractOf(cid), txt = $('#rm-t').value;
+  remMark(cid); window.open(`https://wa.me/${waNumber(c)}?text=${encodeURIComponent(txt)}`, '_blank'); toast('تم فتح الواتساب');
+}
+function copyRemind() { const v = $('#rm-t').value; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(() => toast('تم النسخ'), () => prompt('انسخ النص:', v)); else prompt('انسخ النص:', v); }
+function remindAll() {
+  const ids = [...new Set(DB.payments.filter(p => { const c = contractOf(p.contractId); return c && isActive(c) && pStatus(p) === 'overdue'; }).map(p => p.contractId))];
+  if (!ids.length) return toast('لا توجد دفعات متأخرة');
+  const log = remLog(), t = todayISO();
+  const rows = ids.map(id => ({ c: contractOf(id), ps: lateOf(id) })).sort((a, b) => a.ps[0].due.localeCompare(b.ps[0].due)).map(({ c, ps }) => {
+    const tot = r2(ps.reduce((a, p) => a + remain(p), 0)), last = log[c.id];
+    return `<button class="row" onclick="remindForm('${c.id}')"><div class="r-main"><b>${esc(c.tenant)}</b><small>${esc(unitLabel(unitOf(c.unitId)))} · ${N(ps.length)} دفعة · أقدمها متأخرة ${N(diffDays(ps[0].due, t))} يوم</small><small>${last ? 'آخر تذكير: ' + N(fmtD(last)) : 'لم يُرسل تذكير بعد'}</small></div><div class="r-side"><b>${N(money(tot))}</b></div></button>`;
+  }).join('');
+  sheet(`<h3>تذكير المتأخرين</h3><p style="color:var(--muted);font-size:.88rem;margin:0 0 10px">اختر مستأجراً لمراجعة الرسالة وإرسالها.</p><div class="list">${rows}</div>`);
 }
 function waNumber(c) {
   let n = (c && c.phone || '').replace(/[^\d]/g, ''); if (!n) return '';
