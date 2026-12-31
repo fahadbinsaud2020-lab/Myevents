@@ -1234,7 +1234,8 @@ async function idbSet(k, v) { try { const db = await idb(); await new Promise((r
 async function idbGet(k) { try { const db = await idb(); return await new Promise((res, rej) => { const r = db.transaction('d').objectStore('d').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch (e) { return null; } }
 const docName = (c, d) => `عقد-إيجار-${c.tenant.replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/ +/g, '-')}-${d.no}.pdf`;
 async function genContract(c, d, oid) {
-  const cvs = await buildContractPages(c, d, oid), pgs = [], blobs = [];
+  let cvs; for (const k of [1.18, 1.1, 1.02, 0.95, 0.88, 0.82, 0.76, 0.7, 0.64]) { cvs = await buildContractPages(c, d, oid, k); if (cvs.length === 1) break; }
+  const pgs = [], blobs = [];
   for (const cv of cvs) { const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); blobs.push(b); pgs.push({ w:cv.width, h:cv.height, bytes:new Uint8Array(await b.arrayBuffer()) }); }
   const rec = { pages:blobs, pdf:new Blob([buildPDF(pgs)], { type:'application/pdf' }), name:docName(c, d), at:todayISO() };
   await idbSet('cdoc:' + c.id, rec); return rec;
@@ -1251,65 +1252,64 @@ async function showContractDoc(id, fresh) {
   pdfViewer(rec.pages.map(b => URL.createObjectURL(b)));
   if (!fresh) toast('العقد المحفوظ بتاريخ ' + fmtD(rec.at));
 }
-async function buildContractPages(c, d, oid) {
+async function buildContractPages(c, d, oid, k = 1) {
   try { await document.fonts.load('700 30px "IBM Plex Sans Arabic"'); await document.fonts.load('400 30px "IBM Plex Sans Arabic"'); } catch (e) {}
-  const S = DB.settings, u = unitOf(c.unitId), W = 1240, H = 1754, SC = 2, M = 90, CW = W - 2 * M, cu = cur();
-  const F = (w, z) => `${w} ${z}px "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif`;
+  const S = DB.settings, u = unitOf(c.unitId), W = 1240, H = 1754, SC = 2, M = 74, CW = W - 2 * M, cu = cur(), z = n => Math.round(n * k);
+  const F = (w, q) => `${w} ${q}px "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif`;
   const PINE = '#0f3d33', BRASS = '#a77b2a', MUTED = '#5f6f69', INK = '#14201c', LINE = '#e3dcc6';
   const pages = []; let x, y;
-  const T = (s2, px, py, z, w, col, al = 'right') => { x.font = F(w, z); x.fillStyle = col; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(s2, px, py); };
-  const wrap = (s2, maxW, z, w) => { x.font = F(w, z); const ws = String(s2).split(' '), ls = []; let cu2 = ''; for (const wd of ws) { const q = cu2 ? cu2 + ' ' + wd : wd; if (x.measureText(q).width > maxW && cu2) { ls.push(cu2); cu2 = wd; } else cu2 = q; } if (cu2) ls.push(cu2); return ls; };
+  const T = (s2, px, py, q, w, col, al = 'right') => { x.font = F(w, q); x.fillStyle = col; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(s2, px, py); };
+  const wrap = (s2, maxW, q, w) => { x.font = F(w, q); const ws = String(s2).split(' '), ls = []; let cu2 = ''; for (const wd of ws) { const t = cu2 ? cu2 + ' ' + wd : wd; if (x.measureText(t).width > maxW && cu2) { ls.push(cu2); cu2 = wd; } else cu2 = t; } if (cu2) ls.push(cu2); return ls; };
   const newPage = () => {
     const cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC; x = cv.getContext('2d'); x.scale(SC, SC); x.direction = 'rtl'; x.fillStyle = '#fffdf7'; x.fillRect(0, 0, W, H); pages.push(cv);
-    x.strokeStyle = BRASS; x.lineWidth = 5; x.strokeRect(30, 30, W - 60, H - 60); x.strokeStyle = PINE; x.lineWidth = 1.5; x.strokeRect(44, 44, W - 88, H - 88);
+    x.strokeStyle = BRASS; x.lineWidth = 5; x.strokeRect(28, 28, W - 56, H - 56); x.strokeStyle = PINE; x.lineWidth = 1.5; x.strokeRect(40, 40, W - 80, H - 80);
     if (pages.length === 1) {
-      x.fillStyle = PINE; x.fillRect(44, 44, W - 88, 200); x.fillStyle = BRASS; x.fillRect(44, 240, W - 88, 6);
-      T('عقد إيجار', W / 2, 120, 72, 700, '#ffffff', 'center'); T(S.owner || '', W / 2, 190, 30, 400, '#e9d9ae', 'center');
-      y = 290;
-    } else y = 100;
+      const hh = z(130); x.fillStyle = PINE; x.fillRect(40, 40, W - 80, hh); x.fillStyle = BRASS; x.fillRect(40, 40 + hh, W - 80, 5);
+      T('عقد إيجار', W / 2, 40 + hh * 0.42, z(58), 700, '#ffffff', 'center'); T(S.owner || '', W / 2, 40 + hh * 0.8, z(24), 400, '#e9d9ae', 'center'); y = 40 + hh + z(30);
+    } else y = 90;
   };
-  const ensure = h => { if (y + h > H - 120) newPage(); };
-  const heading = t2 => { ensure(100); x.fillStyle = '#f1e6cc'; x.fillRect(M, y, CW, 54); x.fillStyle = BRASS; x.fillRect(W - M - 6, y, 6, 54); T(t2, W - M - 24, y + 28, 30, 700, PINE); y += 78; };
-  const para = (t2, z = 28, w = 400, col = INK, gap = 16) => { const ls = wrap(t2, CW, z, w); ls.forEach(ln => { ensure(z + 24); T(ln, W - M, y + z / 2, z, w, col); y += z + 18; }); y += gap; };
-  const kv = (rows, cols = 2) => {
-    const cw = CW / cols, rh = 70;
+  const ensure = h => { if (y + h > H - 100) newPage(); };
+  const heading = t2 => { const h = z(40); ensure(h + z(30)); x.fillStyle = '#f1e6cc'; x.fillRect(M, y, CW, h); x.fillStyle = BRASS; x.fillRect(W - M - 5, y, 5, h); T(t2, W - M - 18, y + h / 2, z(24), 700, PINE); y += h + z(12); };
+  const cell = (k2, v, rx, cw, py) => { T(k2, rx - 10, py + z(14), z(17), 400, MUTED); const ls = wrap(v || '—', cw - 20, z(22), 600); ls.forEach((ln, i) => T(ln, rx - 10, py + z(14) + z(24) + i * z(28), z(22), 600, INK)); return ls.length; };
+  const grid = (rows, cols) => {
+    const cw = CW / cols;
     for (let i = 0; i < rows.length; i += cols) {
-      const grp = rows.slice(i, i + cols), lines = grp.map(([k, v]) => wrap(v || '—', cw - 36, 28, 600)), h = Math.max(rh, 34 + Math.max(...lines.map(l => l.length)) * 38 + 22);
-      ensure(h); x.strokeStyle = LINE; x.lineWidth = 1;
-      grp.forEach(([k], j) => { const rx = W - M - j * cw; T(k, rx - 14, y + 26, 22, 400, MUTED); lines[j].forEach((ln, q) => T(ln, rx - 14, y + 58 + q * 38, 28, 600, INK)); });
-      x.beginPath(); x.moveTo(M, y + h); x.lineTo(W - M, y + h); x.stroke(); y += h;
+      const grp = rows.slice(i, i + cols); x.font = F(600, z(22));
+      const nl = Math.max(...grp.map(([, v]) => wrap(v || '—', cw - 20, z(22), 600).length)), h = z(24) + z(14) + nl * z(28) + z(4);
+      ensure(h); grp.forEach(([k2, v], j) => cell(k2, v, W - M - j * cw, cw, y));
+      x.strokeStyle = LINE; x.lineWidth = 1; x.beginPath(); x.moveTo(M, y + h); x.lineTo(W - M, y + h); x.stroke(); y += h + z(2);
     }
-    y += 24;
+    y += z(10);
   };
   newPage();
-  const mon = Math.max(1, Math.round((diffDays(c.start, c.end) + 1) / 30.4375)), per = r2(c.annualRent * FREQ[c.freq].m / 12), ps = DB.payments.filter(p => p.contractId === c.id).sort((a, b) => a.due.localeCompare(b.due));
-  T('رقم العقد: ' + d.no, W - M, y + 14, 28, 700, PINE); T('تاريخ التحرير: ' + fmtD(d.date), M, y + 14, 28, 700, PINE, 'left'); y += 54;
-  para(`تم بعون الله تحرير هذا العقد${d.city ? ' في مدينة ' + d.city : ''} بتاريخ ${fmtD(d.date)}م، بين كل من:`, 28, 500, INK, 20);
-  heading('الطرف الأول (المؤجِّر)'); kv([['الاسم', S.owner || ''], ['رقم الهوية', oid], ['الجوال', S.ownerPhone || '']]);
-  heading('الطرف الثاني (المستأجِر)'); kv([['الاسم', c.tenant], ['رقم الهوية', c.idNo || ''], ['الجوال', c.phone || '']]);
-  heading('بيانات العين المؤجرة');
-  kv([['العقار', u ? u.property : ''], ['الوحدة', u ? u.unit : ''], ['نوع الوحدة', u ? u.type : ''], ['الغرض من الإيجار', d.purpose], ['رقم الصك / الوثيقة', d.deed], ['العنوان', d.address]]);
-  heading('مدة العقد والأجرة');
-  kv([['بداية العقد', fmtD(c.start)], ['نهاية العقد', fmtD(c.end)], ['مدة العقد', `${mon} ${mon <= 10 ? 'أشهر' : 'شهراً'}`], ['الأجرة السنوية', `${money(c.annualRent)} ${cu}`], ['الأجرة كتابةً', `فقط ${tafqeet(c.annualRent)} ${cu} لا غير`], ['طريقة السداد', `${FREQ[c.freq].l} — ${money(per)} ${cu} للدفعة`]].concat(d.deposit ? [['مبلغ التأمين', `${money(d.deposit)} ${cu}`]] : []));
+  const mon = Math.max(1, Math.round((diffDays(c.start, c.end) + 1) / 30.4375)), per = r2(c.annualRent * FREQ[c.freq].m / 12), ps = DB.payments.filter(p => p.contractId === c.id).sort((a, b2) => a.due.localeCompare(b2.due));
+  T('رقم العقد: ' + d.no, W - M, y + z(10), z(22), 700, PINE); if (d.city) T('مكان التحرير: ' + d.city, W / 2, y + z(10), z(22), 700, PINE, 'center'); T('تاريخ التحرير: ' + fmtD(d.date), M, y + z(10), z(22), 700, PINE, 'left'); y += z(40);
+  heading('الطرفان');
+  const bw = (CW - 20) / 2, partyTop = y, party = (title, rows, rx) => {
+    T(title, rx - 10, partyTop + z(14), z(20), 700, BRASS);
+    rows.forEach(([k2, v], i) => { const py = partyTop + z(40) + i * z(34); T(k2, rx - 10, py, z(19), 400, MUTED); T(v || '—', rx - 10 - z(110), py, z(22), 600, INK); });
+  };
+  party('الطرف الأول (المؤجِّر)', [['الاسم', S.owner || ''], ['الهوية', oid], ['الجوال', S.ownerPhone || '']], W - M);
+  party('الطرف الثاني (المستأجِر)', [['الاسم', c.tenant], ['الهوية', c.idNo || ''], ['الجوال', c.phone || '']], W - M - bw - 20);
+  y = partyTop + z(40) + 3 * z(34) + z(6); x.strokeStyle = LINE; x.lineWidth = 1; x.beginPath(); x.moveTo(M, y); x.lineTo(W - M, y); x.stroke(); x.beginPath(); x.moveTo(W - M - bw - 10, partyTop); x.lineTo(W - M - bw - 10, y); x.stroke(); y += z(16);
+  heading('العين المؤجرة والمدة والأجرة');
+  grid([['العقار', u ? u.property : ''], ['الوحدة', u ? u.unit : ''], ['نوع الوحدة', u ? u.type : ''], ['الغرض', d.purpose], ['رقم الصك / الوثيقة', d.deed], ['العنوان', d.address],
+    ['بداية العقد', fmtD(c.start)], ['نهاية العقد', fmtD(c.end)], ['المدة', `${mon} ${mon <= 10 ? 'أشهر' : 'شهراً'}`], ['الأجرة السنوية', `${money(c.annualRent)} ${cu}`], ['طريقة السداد', `${FREQ[c.freq].l} — ${money(per)} ${cu}`], ['مبلغ التأمين', d.deposit ? `${money(d.deposit)} ${cu}` : '—']], 3);
+  para(`الأجرة السنوية كتابةً: فقط ${tafqeet(c.annualRent)} ${cu} لا غير.`, z(21), 500, INK, z(10));
   if (ps.length) {
-    heading('جدول الدفعات');
-        const row = (vals, head) => {
-      ensure(60);
-      if (head) { x.fillStyle = PINE; x.fillRect(M, y, CW, 52); } else { x.strokeStyle = LINE; x.lineWidth = 1; x.beginPath(); x.moveTo(M, y + 52); x.lineTo(W - M, y + 52); x.stroke(); }
-      let rx = W - M; vals.forEach((v, i) => { const w2 = i === 0 ? 100 : (CW - 100) / 2; T(v, rx - w2 / 2, y + 27, 26, head ? 700 : 500, head ? '#fff' : INK, 'center'); rx -= w2; }); y += 52;
-    };
-    row(['م', 'تاريخ الاستحقاق', `القيمة (${cu})`], true); ps.forEach((p, i) => row([String(i + 1), fmtD(p.due), money(p.amount)], false));
-    ensure(60); x.fillStyle = '#f1e6cc'; x.fillRect(M, y, CW, 52); T('الإجمالي', W - M - 50, y + 27, 26, 700, PINE, 'center'); T(`${money(ps.reduce((a, p) => a + p.amount, 0))} ${cu}`, M + (CW - 100) / 4, y + 27, 26, 700, PINE, 'center'); y += 80;
+    heading('جدول الدفعات'); const cols = ps.length > 8 ? 4 : Math.min(4, ps.length), cw2 = CW / cols, rows = Math.ceil(ps.length / cols), rh = z(36);
+    ensure(rows * rh + z(50));
+    ps.forEach((p, i) => { const col = i % cols, r = Math.floor(i / cols), rx = W - M - col * cw2, py = y + r * rh + rh / 2; T(`${i + 1}) ${fmtD(p.due)}`, rx - 10, py, z(21), 500, INK); T(money(p.amount), rx - cw2 + 14, py, z(21), 700, PINE, 'left'); });
+    y += rows * rh + z(8); T(`الإجمالي: ${money(ps.reduce((a, p) => a + p.amount, 0))} ${cu}`, W - M - 10, y + z(12), z(21), 700, PINE); y += z(36);
   }
   heading('البنود والشروط');
-  d.clauses.split('\n').map(l => l.trim()).filter(Boolean).forEach((cl, i) => para(`${i + 1}. ${cl}`, 27, 400, INK, 10));
-  y += 20; ensure(330);
-  T('المؤجِّر', W - M - 150, y + 10, 30, 700, PINE, 'center'); T('المستأجِر', M + 250 + 150, y + 10, 30, 700, PINE, 'center');
-  T(S.owner || '', W - M - 150, y + 60, 28, 600, INK, 'center'); T(c.tenant, M + 400, y + 60, 28, 600, INK, 'center');
-  x.strokeStyle = INK; x.lineWidth = 1.5; [[W - M - 300, W - M], [M + 250, M + 550]].forEach(([a, b]) => { x.beginPath(); x.moveTo(a, y + 170); x.lineTo(b, y + 170); x.stroke(); });
-  T('التوقيع', W - M - 150, y + 205, 24, 400, MUTED, 'center'); T('التوقيع', M + 400, y + 205, 24, 400, MUTED, 'center');
-  pages.forEach((cv, i) => { const g = cv.getContext('2d'); g.save(); g.setTransform(SC, 0, 0, SC, 0, 0); g.direction = 'rtl'; g.font = F(400, 22); g.fillStyle = MUTED; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`عقد إيجار رقم ${d.no} — صفحة ${i + 1} من ${pages.length}`, W / 2, H - 72); g.restore(); });
+  d.clauses.split('\n').map(l => l.trim()).filter(Boolean).forEach((cl, i) => para(`${i + 1}. ${cl}`, z(20), 400, INK, z(6)));
+  y += z(16); ensure(z(190));
+  const sx = [W - M - 170, M + 170];
+  [['المؤجِّر', S.owner || ''], ['المستأجِر', c.tenant]].forEach(([t2, n2], i) => { T(t2, sx[i], y + z(10), z(24), 700, PINE, 'center'); T(n2, sx[i], y + z(48), z(22), 600, INK, 'center'); x.strokeStyle = INK; x.lineWidth = 1.5; x.beginPath(); x.moveTo(sx[i] - 150, y + z(120)); x.lineTo(sx[i] + 150, y + z(120)); x.stroke(); T('التوقيع', sx[i], y + z(145), z(19), 400, MUTED, 'center'); });
+  pages.forEach((cv, i) => { const g = cv.getContext('2d'); g.save(); g.setTransform(SC, 0, 0, SC, 0, 0); g.direction = 'rtl'; g.font = F(400, 19); g.fillStyle = MUTED; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`عقد إيجار رقم ${d.no}${pages.length > 1 ? ` — صفحة ${i + 1} من ${pages.length}` : ''}`, W / 2, H - 62); g.restore(); });
   return pages;
+  function para(t2, q, w, col, gap) { const ls = wrap(t2, CW, q, w); ls.forEach(ln => { ensure(q + 14); T(ln, W - M, y + q / 2, q, w, col); y += q + Math.round(q * 0.42); }); y += gap; }
 }
 function waNumber(c) {
   let n = (c && c.phone || '').replace(/[^\d]/g, ''); if (!n) return '';
