@@ -616,7 +616,7 @@ function contractDetail(id) {
   <span>المدة</span><b>${N(fmtD(c.start))} ← ${N(fmtD(c.end))}</b><span>الإيجار السنوي</span><b>${N(money(c.annualRent))} ${esc(cur())}</b><span>السداد</span><b>${FREQ[c.freq].l} · ${N(money(r2(c.annualRent * FREQ[c.freq].m / 12)))}</b>${c.notes ? `<span>ملاحظات</span><b>${esc(c.notes)}</b>` : ''}</div>
   ${endInfo}${predInfo}
   <div class="bar"><i style="width:${total ? Math.min(100, paid / total * 100) : 0}%"></i></div><small style="color:var(--muted)">المسدد ${N(money(paid))} من ${N(money(total))}</small>
-  <div class="btns">${ps.some(p => remain(p) > 0.005) ? `<button class="btn gold" onclick="receiveForm('${id}','')">تسجيل سداد</button>` : ''}${lateOf(id).length ? `<button class="btn gold" onclick="remindForm('${id}')">🔔 تذكير بالسداد</button>` : ''}<button class="btn" onclick="payContract='${id}';payFilter='all';closeSheet();go('pays')">عرض الدفعات</button><button class="btn ghost" onclick="contractForm('${id}')">تعديل</button></div>
+  <div class="btns">${ps.some(p => remain(p) > 0.005) ? `<button class="btn gold" onclick="receiveForm('${id}','')">تسجيل سداد</button>` : ''}${lateOf(id).length ? `<button class="btn gold" onclick="remindForm('${id}')">🔔 تذكير بالسداد</button>` : ''}<button class="btn" onclick="payContract='${id}';payFilter='all';closeSheet();go('pays')">عرض الدفعات</button><button class="btn gold" onclick="contractDocForm('${id}')">📄 نموذج العقد PDF</button><button class="btn ghost" onclick="contractForm('${id}')">تعديل</button></div>
   <div class="btns">${act ? `<button class="btn gold" onclick="renewForm('${id}')">تجديد العقد</button><button class="btn ghost" onclick="endForm('${id}')">إنهاء العقد</button>` : succ ? `<button class="btn gold" onclick="contractDetail('${succ.id}')">عرض العقد الجديد</button>` : `<button class="btn ghost" onclick="reopenContract('${id}')">إعادة تفعيل</button>`}${pred ? `<button class="btn ghost" onclick="contractDetail('${pred.id}')">العقد السابق</button>` : ''}</div>
   <div class="btns"><button class="btn danger" onclick="delContract('${id}')">حذف العقد</button></div>`);
 }
@@ -947,6 +947,7 @@ function viewSettings() {
   const s = DB.settings;
   return `<div class="list" style="padding:6px 16px 18px"><label>اسم المؤجّر (يظهر في السند)</label><input id="s-owner" value="${esc(s.owner || '')}">
   <div class="two"><div><label>جوال المؤجّر</label><input id="s-ophone" inputmode="tel" value="${esc(s.ownerPhone || '')}"></div><div><label>العملة</label><input id="s-cur" value="${esc(s.currency || 'ريال')}"></div></div>
+  <label>رقم هوية المؤجّر (يظهر في نموذج العقد)</label><input id="s-oid" inputmode="numeric" value="${esc(s.ownerId || '')}">
   <label>مفتاح الدولة للواتساب (بدون +)</label><input id="s-cc" inputmode="numeric" value="${esc(s.countryCode || '966')}">
   <label>سطر أسفل السند</label><input id="s-foot" value="${esc(s.footer || '')}" placeholder="مثال: جزاكم الله خيراً">
   <label>عبارة إضافية في رسالة التذكير (اختياري)</label><input id="s-rem" value="${esc(s.remindNote || '')}" placeholder="مثال: نأمل التحويل على الحساب رقم ...">
@@ -957,7 +958,7 @@ function viewSettings() {
 }
 function saveSettings() {
   if (!guard()) return;
-  Object.assign(DB.settings, { owner:$('#s-owner').value.trim(), ownerPhone:$('#s-ophone').value.trim(), currency:$('#s-cur').value.trim() || 'ريال', countryCode:$('#s-cc').value.trim() || '966', footer:$('#s-foot').value.trim(), remindNote:$('#s-rem').value.trim() });
+  Object.assign(DB.settings, { owner:$('#s-owner').value.trim(), ownerPhone:$('#s-ophone').value.trim(), currency:$('#s-cur').value.trim() || 'ريال', countryCode:$('#s-cc').value.trim() || '966', footer:$('#s-foot').value.trim(), remindNote:$('#s-rem').value.trim(), ownerId:$('#s-oid').value.trim() });
   commit('settings'); toast('تم الحفظ');
 }
 function normUrl(u) {
@@ -1180,6 +1181,116 @@ function remindAll() {
     return `<button class="row" onclick="remindForm('${c.id}')"><div class="r-main"><b>${esc(c.tenant)}</b><small>${esc(unitLabel(unitOf(c.unitId)))} · ${N(ps.length)} دفعة · أقدمها متأخرة ${N(diffDays(ps[0].due, t))} يوم</small><small>${last ? 'آخر تذكير: ' + N(fmtD(last)) : 'لم يُرسل تذكير بعد'}</small></div><div class="r-side"><b>${N(money(tot))}</b></div></button>`;
   }).join('');
   sheet(`<h3>تذكير المتأخرين</h3><p style="color:var(--muted);font-size:.88rem;margin:0 0 10px">اختر مستأجراً لمراجعة الرسالة وإرسالها.</p><div class="list">${rows}</div>`);
+}
+/* ========== نموذج العقد PDF ========== */
+const DEF_CLAUSES = [
+ 'أقرّ المستأجر بأنه عاين العين المؤجرة المعاينة النافية للجهالة، وقبلها بحالتها الراهنة، وأنها صالحة للغرض المؤجرة من أجله.',
+ 'تُستخدم العين المؤجرة للغرض المحدد في هذا العقد فقط، ولا يجوز للمستأجر تغيير الاستخدام، أو التأجير من الباطن، أو التنازل عن العقد للغير إلا بموافقة كتابية من المؤجر.',
+ 'يلتزم المستأجر بسداد الأجرة في مواعيد استحقاقها المبيّنة في جدول الدفعات، وعند التأخر عن السداد يحق للمؤجر المطالبة بالأجرة المتأخرة وفق الأنظمة المرعية.',
+ 'يتحمل المستأجر فواتير الكهرباء والماء والغاز وغيرها من الخدمات المتعلقة باستخدامه للعين المؤجرة خلال مدة العقد.',
+ 'يلتزم المستأجر بالمحافظة على العين المؤجرة واستعمالها استعمال الرجل المعتاد، ويتحمل إصلاح ما يحدثه من تلف أو ضرر بسبب سوء الاستخدام، ويتحمل المؤجر الإصلاحات الإنشائية الجوهرية.',
+ 'لا يجوز للمستأجر إجراء أي تغيير أو إضافة أو تعديل في العين المؤجرة إلا بإذن كتابي من المؤجر.',
+ 'مبلغ التأمين (إن وُجد) أمانة لدى المؤجر، يُردّ للمستأجر عند انتهاء العقد وتسليم العين بحالتها، بعد خصم ما يستحق من أجرة أو تعويض عن تلف.',
+ 'عند انتهاء مدة العقد يلتزم المستأجر بتسليم العين المؤجرة فارغة وبحالتها، ولا يُجدَّد العقد إلا برضا الطرفين كتابةً.',
+ 'إذا أخلّ أحد الطرفين بالتزاماته جاز للطرف الآخر إنهاء العقد بعد إنذاره كتابياً ومنحه مهلة معقولة لتصحيح الإخلال.',
+ 'يخضع هذا العقد للأنظمة المعمول بها في المملكة العربية السعودية، وتُحال أي منازعة بشأنه إلى الجهة المختصة.',
+ 'حُرّر هذا العقد من نسختين أصليتين، بيد كل طرف نسخة للعمل بموجبها.'
+].join('\n');
+function cdocs() { try { return JSON.parse(DB.settings.cdocs || '{}'); } catch (e) { return {}; } }
+function contractNo(c) { const i = DB.contracts.findIndex(x => x.id === c.id) + 1; return 'C-' + String(i).padStart(3, '0'); }
+function contractDocForm(id) {
+  const c = contractOf(id), u = c && unitOf(c.unitId); if (!c) return;
+  const d = Object.assign({ no:contractNo(c), city:DB.settings.city || '', date:c.start, purpose:'سكني', address:'', deed:'', deposit:'', clauses:DB.settings.clauseTpl || DEF_CLAUSES }, cdocs()[id] || {});
+  sheet(`<h3>نموذج عقد الإيجار</h3><div class="kv"><span>المستأجر</span><b>${esc(c.tenant)}</b><span>الوحدة</span><b>${esc(unitLabel(u))}</b><span>المدة</span><b>${N(fmtD(c.start))} ← ${N(fmtD(c.end))}</b></div>
+  ${DB.settings.ownerId ? '' : '<div class="hint" style="background:var(--amber-soft);color:#6b4a06">أضف رقم هوية المؤجّر في الإعدادات ليظهر في العقد، أو اكتبه هنا.</div>'}
+  <div class="two"><div><label>رقم العقد</label><input id="cd-no" value="${esc(d.no)}"></div><div><label>مكان التحرير (المدينة)</label><input id="cd-city" value="${esc(d.city)}"></div></div>
+  <div class="two"><div><label>تاريخ التحرير</label><input type="date" id="cd-date" value="${esc(d.date)}"></div><div><label>الغرض من الإيجار</label><select id="cd-pur">${['سكني','تجاري','سكني عائلي','مكتبي'].map(t => `<option ${t===d.purpose?'selected':''}>${t}</option>`).join('')}</select></div></div>
+  <label>رقم هوية المؤجّر</label><input id="cd-oid" inputmode="numeric" value="${esc(DB.settings.ownerId || '')}">
+  <div class="two"><div><label>رقم الصك / الوثيقة</label><input id="cd-deed" value="${esc(d.deed)}"></div><div><label>مبلغ التأمين (اختياري)</label><input id="cd-dep" type="number" inputmode="decimal" value="${esc(d.deposit)}"></div></div>
+  <label>عنوان العقار</label><input id="cd-addr" value="${esc(d.address)}" placeholder="الحي، الشارع، المدينة">
+  <label>البنود والشروط (سطر لكل بند، ويمكن التعديل)</label><textarea id="cd-cl" rows="10" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px">${esc(d.clauses)}</textarea>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:.92rem;margin-top:12px"><input type="checkbox" id="cd-tpl" style="width:auto"> اعتماد هذه البنود قالباً لكل العقود القادمة</label>
+  <div class="btns"><button class="btn gold" onclick="makeContractPDF('${id}')">إنشاء PDF</button></div>`);
+}
+async function makeContractPDF(id) {
+  const c = contractOf(id); if (!c) return;
+  const d = { no:$('#cd-no').value.trim(), city:$('#cd-city').value.trim(), date:$('#cd-date').value || c.start, purpose:$('#cd-pur').value, address:$('#cd-addr').value.trim(), deed:$('#cd-deed').value.trim(), deposit:$('#cd-dep').value.trim(), clauses:$('#cd-cl').value.trim() || DEF_CLAUSES };
+  const oid = $('#cd-oid').value.trim();
+  try {
+    if (loaded) {
+      const all = cdocs(); all[id] = Object.assign({}, d, { saved:todayISO() });
+      DB.settings.cdocs = JSON.stringify(all); DB.settings.city = d.city || DB.settings.city || ''; DB.settings.ownerId = oid;
+      if ($('#cd-tpl').checked) DB.settings.clauseTpl = d.clauses;
+      commit('settings');
+    }
+  } catch (e) {}
+  sheet('<h3>نموذج العقد</h3><p style="color:var(--muted)">جارٍ تجهيز العقد…</p>');
+  try {
+    const cvs = await buildContractPages(c, d, oid), pgs = [];
+    for (const cv of cvs) { const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); pgs.push({ w:cv.width, h:cv.height, bytes:new Uint8Array(await b.arrayBuffer()), url:URL.createObjectURL(b) }); }
+    lastPDF = { blob:new Blob([buildPDF(pgs)], { type:'application/pdf' }), name:`عقد-إيجار-${c.tenant.replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/ +/g, '-')}-${d.no}.pdf` };
+    closeSheet(); pdfViewer(pgs.map(j => j.url)); savePDF();
+  } catch (e) { sheet(`<h3>نموذج العقد</h3><div class="banner red">تعذّر إنشاء الملف: ${esc(e.message || e)}</div>`); }
+}
+async function buildContractPages(c, d, oid) {
+  try { await document.fonts.load('700 30px "IBM Plex Sans Arabic"'); await document.fonts.load('400 30px "IBM Plex Sans Arabic"'); } catch (e) {}
+  const S = DB.settings, u = unitOf(c.unitId), W = 1240, H = 1754, SC = 2, M = 90, CW = W - 2 * M, cu = cur();
+  const F = (w, z) => `${w} ${z}px "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif`;
+  const PINE = '#0f3d33', BRASS = '#a77b2a', MUTED = '#5f6f69', INK = '#14201c', LINE = '#e3dcc6';
+  const pages = []; let x, y;
+  const T = (s2, px, py, z, w, col, al = 'right') => { x.font = F(w, z); x.fillStyle = col; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(s2, px, py); };
+  const wrap = (s2, maxW, z, w) => { x.font = F(w, z); const ws = String(s2).split(' '), ls = []; let cu2 = ''; for (const wd of ws) { const q = cu2 ? cu2 + ' ' + wd : wd; if (x.measureText(q).width > maxW && cu2) { ls.push(cu2); cu2 = wd; } else cu2 = q; } if (cu2) ls.push(cu2); return ls; };
+  const newPage = () => {
+    const cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC; x = cv.getContext('2d'); x.scale(SC, SC); x.direction = 'rtl'; x.fillStyle = '#fffdf7'; x.fillRect(0, 0, W, H); pages.push(cv);
+    x.strokeStyle = BRASS; x.lineWidth = 5; x.strokeRect(30, 30, W - 60, H - 60); x.strokeStyle = PINE; x.lineWidth = 1.5; x.strokeRect(44, 44, W - 88, H - 88);
+    if (pages.length === 1) {
+      x.fillStyle = PINE; x.fillRect(44, 44, W - 88, 200); x.fillStyle = BRASS; x.fillRect(44, 240, W - 88, 6);
+      T('عقد إيجار', W / 2, 120, 72, 700, '#ffffff', 'center'); T(S.owner || '', W / 2, 190, 30, 400, '#e9d9ae', 'center');
+      y = 290;
+    } else y = 100;
+  };
+  const ensure = h => { if (y + h > H - 120) newPage(); };
+  const heading = t2 => { ensure(100); x.fillStyle = '#f1e6cc'; x.fillRect(M, y, CW, 54); x.fillStyle = BRASS; x.fillRect(W - M - 6, y, 6, 54); T(t2, W - M - 24, y + 28, 30, 700, PINE); y += 78; };
+  const para = (t2, z = 28, w = 400, col = INK, gap = 16) => { const ls = wrap(t2, CW, z, w); ls.forEach(ln => { ensure(z + 24); T(ln, W - M, y + z / 2, z, w, col); y += z + 18; }); y += gap; };
+  const kv = (rows, cols = 2) => {
+    const cw = CW / cols, rh = 70;
+    for (let i = 0; i < rows.length; i += cols) {
+      const grp = rows.slice(i, i + cols), lines = grp.map(([k, v]) => wrap(v || '—', cw - 36, 28, 600)), h = Math.max(rh, 34 + Math.max(...lines.map(l => l.length)) * 38 + 22);
+      ensure(h); x.strokeStyle = LINE; x.lineWidth = 1;
+      grp.forEach(([k], j) => { const rx = W - M - j * cw; T(k, rx - 14, y + 26, 22, 400, MUTED); lines[j].forEach((ln, q) => T(ln, rx - 14, y + 58 + q * 38, 28, 600, INK)); });
+      x.beginPath(); x.moveTo(M, y + h); x.lineTo(W - M, y + h); x.stroke(); y += h;
+    }
+    y += 24;
+  };
+  newPage();
+  const mon = Math.max(1, Math.round((diffDays(c.start, c.end) + 1) / 30.4375)), per = r2(c.annualRent * FREQ[c.freq].m / 12), ps = DB.payments.filter(p => p.contractId === c.id).sort((a, b) => a.due.localeCompare(b.due));
+  T('رقم العقد: ' + d.no, W - M, y + 14, 28, 700, PINE); T('تاريخ التحرير: ' + fmtD(d.date), M, y + 14, 28, 700, PINE, 'left'); y += 54;
+  para(`تم بعون الله تحرير هذا العقد${d.city ? ' في مدينة ' + d.city : ''} بتاريخ ${fmtD(d.date)}م، بين كل من:`, 28, 500, INK, 20);
+  heading('الطرف الأول (المؤجِّر)'); kv([['الاسم', S.owner || ''], ['رقم الهوية', oid], ['الجوال', S.ownerPhone || '']]);
+  heading('الطرف الثاني (المستأجِر)'); kv([['الاسم', c.tenant], ['رقم الهوية', c.idNo || ''], ['الجوال', c.phone || '']]);
+  heading('بيانات العين المؤجرة');
+  kv([['العقار', u ? u.property : ''], ['الوحدة', u ? u.unit : ''], ['نوع الوحدة', u ? u.type : ''], ['الغرض من الإيجار', d.purpose], ['رقم الصك / الوثيقة', d.deed], ['العنوان', d.address]]);
+  heading('مدة العقد والأجرة');
+  kv([['بداية العقد', fmtD(c.start)], ['نهاية العقد', fmtD(c.end)], ['مدة العقد', `${mon} ${mon <= 10 ? 'أشهر' : 'شهراً'}`], ['الأجرة السنوية', `${money(c.annualRent)} ${cu}`], ['الأجرة كتابةً', `فقط ${tafqeet(c.annualRent)} ${cu} لا غير`], ['طريقة السداد', `${FREQ[c.freq].l} — ${money(per)} ${cu} للدفعة`]].concat(d.deposit ? [['مبلغ التأمين', `${money(d.deposit)} ${cu}`]] : []));
+  if (ps.length) {
+    heading('جدول الدفعات');
+        const row = (vals, head) => {
+      ensure(60);
+      if (head) { x.fillStyle = PINE; x.fillRect(M, y, CW, 52); } else { x.strokeStyle = LINE; x.lineWidth = 1; x.beginPath(); x.moveTo(M, y + 52); x.lineTo(W - M, y + 52); x.stroke(); }
+      let rx = W - M; vals.forEach((v, i) => { const w2 = i === 0 ? 100 : (CW - 100) / 2; T(v, rx - w2 / 2, y + 27, 26, head ? 700 : 500, head ? '#fff' : INK, 'center'); rx -= w2; }); y += 52;
+    };
+    row(['م', 'تاريخ الاستحقاق', `القيمة (${cu})`], true); ps.forEach((p, i) => row([String(i + 1), fmtD(p.due), money(p.amount)], false));
+    ensure(60); x.fillStyle = '#f1e6cc'; x.fillRect(M, y, CW, 52); T('الإجمالي', W - M - 50, y + 27, 26, 700, PINE, 'center'); T(`${money(ps.reduce((a, p) => a + p.amount, 0))} ${cu}`, M + (CW - 100) / 4, y + 27, 26, 700, PINE, 'center'); y += 80;
+  }
+  heading('البنود والشروط');
+  d.clauses.split('\n').map(l => l.trim()).filter(Boolean).forEach((cl, i) => para(`${i + 1}. ${cl}`, 27, 400, INK, 10));
+  y += 20; ensure(330);
+  T('المؤجِّر', W - M - 150, y + 10, 30, 700, PINE, 'center'); T('المستأجِر', M + 250 + 150, y + 10, 30, 700, PINE, 'center');
+  T(S.owner || '', W - M - 150, y + 60, 28, 600, INK, 'center'); T(c.tenant, M + 400, y + 60, 28, 600, INK, 'center');
+  x.strokeStyle = INK; x.lineWidth = 1.5; [[W - M - 300, W - M], [M + 250, M + 550]].forEach(([a, b]) => { x.beginPath(); x.moveTo(a, y + 170); x.lineTo(b, y + 170); x.stroke(); });
+  T('التوقيع', W - M - 150, y + 205, 24, 400, MUTED, 'center'); T('التوقيع', M + 400, y + 205, 24, 400, MUTED, 'center');
+  pages.forEach((cv, i) => { const g = cv.getContext('2d'); g.save(); g.setTransform(SC, 0, 0, SC, 0, 0); g.direction = 'rtl'; g.font = F(400, 22); g.fillStyle = MUTED; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`عقد إيجار رقم ${d.no} — صفحة ${i + 1} من ${pages.length}`, W / 2, H - 72); g.restore(); });
+  return pages;
 }
 function waNumber(c) {
   let n = (c && c.phone || '').replace(/[^\d]/g, ''); if (!n) return '';
