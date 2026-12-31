@@ -1163,13 +1163,13 @@ async function remindForm(cid) {
 }
 async function saveRemind(cid) { const b = await new Promise(f => remCanvas.toBlob(f, 'image/png')); dl(b, `تذكير-${(contractOf(cid) || {}).tenant || ''}.png`); }
 async function shareRemind(cid) {
-  const c = contractOf(cid), blob = await new Promise(f => remCanvas.toBlob(f, 'image/png')), name = 'reminder.png', file = new File([blob], name, { type:'image/png' }), txt = remindMsg(cid);
+  const c = contractOf(cid), blob = await new Promise(f => remCanvas.toBlob(f, 'image/png')), name = 'reminder.png', file = new File([blob], name, { type:'image/png' });
   remMark(cid);
   if (navigator.canShare && navigator.canShare({ files:[file] })) {
-    try { await navigator.share({ files:[file], text:txt }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files:[file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   dl(blob, name); toast('تم حفظ الصورة — أرفقها في المحادثة');
-  setTimeout(() => window.open(`https://wa.me/${waNumber(c)}?text=${encodeURIComponent(txt)}`, '_blank'), 600);
+  setTimeout(() => window.open(`https://wa.me/${waNumber(c)}`, '_blank'), 600);
 }
 function remindAll() {
   const ids = [...new Set(DB.payments.filter(p => { const c = contractOf(p.contractId); return c && isActive(c) && pStatus(p) === 'overdue'; }).map(p => p.contractId))];
