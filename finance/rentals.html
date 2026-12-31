@@ -1084,20 +1084,93 @@ function remindMsg(cid) {
   const s = DB.settings;
   return `السلام عليكم ورحمة الله وبركاته ${c.tenant}،\nنذكّركم بلطف بوجود ${ps.length > 1 ? 'دفعات إيجار متأخرة' : 'دفعة إيجار متأخرة'} على ${unitLabel(u)}:\n${lines}\n${ps.length > 1 ? 'إجمالي المتأخر: ' + money(tot) + ' ' + cur() + '\n' : ''}${s.remindNote ? s.remindNote + '\n' : ''}نأمل التكرم بالسداد في أقرب وقت، وإن كان السداد قد تم فنعتذر عن التذكير ونرجو إفادتنا.\nجزاكم الله خيراً${s.owner ? '\n' + s.owner : ''}`;
 }
-function remindForm(cid) {
+function remindText(cid) {
   const c = contractOf(cid); if (!c) return;
   const ps = lateOf(cid); if (!ps.length) return toast('لا توجد دفعات متأخرة على هذا العقد');
   const last = remLog()[cid], tot = r2(ps.reduce((a, p) => a + remain(p), 0));
   sheet(`<h3>تذكير ${esc(c.tenant)}</h3><div class="kv"><span>الدفعات المتأخرة</span><b>${N(ps.length)}</b><span>إجمالي المتأخر</span><b>${N(money(tot))} ${esc(cur())}</b><span>الجوال</span><b>${c.phone ? N(c.phone) : '—'}</b>${last ? `<span>آخر تذكير</span><b>${N(fmtD(last))}</b>` : ''}</div>
   ${c.phone ? '' : '<div class="hint" style="background:var(--amber-soft);color:#6b4a06">لا يوجد رقم جوال للمستأجر؛ سيُفتح الواتساب لاختيار جهة الاتصال يدوياً.</div>'}
   <label>نص الرسالة (يمكن تعديله)</label><textarea id="rm-t" rows="10" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px">${esc(remindMsg(cid))}</textarea>
-  <div class="btns"><button class="btn" onclick="sendRemind('${cid}')">إرسال بالواتساب</button><button class="btn ghost" onclick="copyRemind()">نسخ النص</button></div>`);
+  <div class="btns"><button class="btn" onclick="sendRemind('${cid}')">إرسال بالواتساب</button><button class="btn ghost" onclick="copyRemind()">نسخ النص</button></div><div class="btns"><button class="btn ghost" onclick="remindForm('${cid}')">عرض كإشعار مصوّر</button></div>`);
 }
 function sendRemind(cid) {
   const c = contractOf(cid), txt = $('#rm-t').value;
   remMark(cid); window.open(`https://wa.me/${waNumber(c)}?text=${encodeURIComponent(txt)}`, '_blank'); toast('تم فتح الواتساب');
 }
 function copyRemind() { const v = $('#rm-t').value; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(() => toast('تم النسخ'), () => prompt('انسخ النص:', v)); else prompt('انسخ النص:', v); }
+let remCanvas = null;
+async function drawReminder(cid) {
+  const c = contractOf(cid), u = c && unitOf(c.unitId), S = DB.settings, all = lateOf(cid), ps = all.slice(0, 8), more = all.length - ps.length, t = todayISO();
+  try { await document.fonts.load('700 30px "IBM Plex Sans Arabic"'); await document.fonts.load('400 30px "IBM Plex Sans Arabic"'); } catch (e) {}
+  const W = 1000, F = (w, z) => `${w} ${z}px "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif`;
+  const tot = r2(all.reduce((a, p) => a + remain(p), 0));
+  const paint = (x, H) => {
+    x.direction = 'rtl';
+    const T = (s, px, py, size, w, col, a = 'right') => { x.font = F(w, size); x.fillStyle = col; x.textAlign = a; x.textBaseline = 'middle'; x.fillText(s, px, py); };
+    const wrap = (s, maxW, size, w) => { x.font = F(w, size); const ws = String(s).split(' '), ls = []; let cu = ''; for (const wd of ws) { const q = cu ? cu + ' ' + wd : wd; if (x.measureText(q).width > maxW && cu) { ls.push(cu); cu = wd; } else cu = q; } if (cu) ls.push(cu); return ls; };
+    x.fillStyle = '#fbf8ef'; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#a77b2a'; x.lineWidth = 6; x.strokeRect(24, 24, W - 48, H - 48);
+    x.strokeStyle = '#0f3d33'; x.lineWidth = 2; x.strokeRect(40, 40, W - 80, H - 80);
+    x.fillStyle = '#0f3d33'; x.fillRect(40, 40, W - 80, 190); x.fillStyle = '#a77b2a'; x.fillRect(40, 226, W - 80, 6);
+    T(S.owner || 'إشعار تذكير', W / 2, 115, 50, 700, '#ffffff', 'center');
+    if (S.ownerPhone) T('جوال: ' + S.ownerPhone, W / 2, 175, 28, 400, '#e9d9ae', 'center');
+    T('إشعار تذكير بالسداد', W / 2, 310, 66, 700, '#a8362a', 'center');
+    x.strokeStyle = '#a77b2a'; x.lineWidth = 2; x.beginPath(); x.moveTo(340, 360); x.lineTo(660, 360); x.stroke();
+    T('التاريخ: ' + fmtD(t), W - 90, 415, 30, 600, '#14201c');
+    const rows = [['المكرَّم السيد/ـة', c ? c.tenant : '—'], ['العقار / الوحدة', unitLabel(u)], ['فترة العقد', c ? `${fmtD(c.start)} إلى ${fmtD(c.end)}` : '—']];
+    let y = 500;
+    rows.forEach(([k, v]) => {
+      T(k, W - 90, y, 27, 400, '#5f6f69');
+      const ls = wrap(v, 560, 32, 600); ls.forEach((ln, i) => T(ln, W - 330, y + i * 42, 32, 600, '#14201c'));
+      y += 92 + (ls.length - 1) * 42; x.strokeStyle = '#e3dcc6'; x.lineWidth = 1; x.beginPath(); x.moveTo(90, y - 46); x.lineTo(W - 90, y - 46); x.stroke();
+    });
+    const by = y + 14;
+    x.fillStyle = '#fbeeea'; x.strokeStyle = '#a8362a'; x.lineWidth = 3; x.beginPath(); x.roundRect(90, by, W - 180, 150, 18); x.fill(); x.stroke();
+    T('إجمالي المبلغ المتأخر', W - 120, by + 45, 28, 600, '#7c241a'); T(`${money(tot)} ${cur()}`, W / 2, by + 98, 66, 700, '#a8362a', 'center');
+    let ny = by + 205;
+    const wl = wrap(`فقط ${tafqeet(tot)} ${cur()} لا غير`, W - 200, 30, 500); wl.forEach((ln, i) => T(ln, W - 100, ny + i * 44, 30, 500, '#14201c')); ny += wl.length * 44 + 20;
+    T(all.length > 1 ? 'تفاصيل الدفعات المتأخرة' : 'تفاصيل الدفعة المتأخرة', W - 100, ny + 10, 30, 700, '#0f3d33'); ny += 60;
+    ps.forEach(p => {
+      x.fillStyle = '#fbeeea'; x.strokeStyle = '#e8b9b2'; x.lineWidth = 2; x.beginPath(); x.roundRect(90, ny, W - 180, 140, 14); x.fill(); x.stroke();
+      T(`دفعة استحقاق ${fmtD(p.due)}`, W - 115, ny + 32, 30, 700, '#14201c'); T(`متأخرة ${diffDays(p.due, t)} يوم`, 115, ny + 32, 26, 700, '#a8362a', 'left');
+      T('قيمة الدفعة', W - 115, ny + 80, 22, 400, '#5f6f69'); T(money(p.amount), W - 115, ny + 112, 29, 700, '#14201c');
+      T('المسدد', W / 2, ny + 80, 22, 400, '#5f6f69', 'center'); T(money(p.paid), W / 2, ny + 112, 29, 700, '#1f7a4f', 'center');
+      T('المتبقي', 115, ny + 80, 22, 400, '#5f6f69', 'left'); T(money(remain(p)), 115, ny + 112, 29, 700, '#a8362a', 'left');
+      ny += 154;
+    });
+    if (more > 0) { T(`و ${more} دفعات متأخرة أخرى`, W / 2, ny + 14, 26, 600, '#5f6f69', 'center'); ny += 50; }
+    ny += 10;
+    const msg = (S.remindNote ? S.remindNote + ' ' : '') + 'نأمل التكرم بالسداد في أقرب وقت. وإن كان السداد قد تم فنعتذر عن التذكير ونرجو إفادتنا.';
+    const ml = wrap(msg, W - 200, 28, 500); ml.forEach((ln, i) => T(ln, W - 100, ny + 20 + i * 42, 28, 500, '#14201c')); ny += ml.length * 42 + 50;
+    T('المؤجّر', W - 130, ny, 28, 600, '#5f6f69'); T(S.owner || '', W - 130, ny + 48, 30, 700, '#14201c');
+    if (S.footer) T(S.footer, W / 2, ny + 130, 26, 400, '#5f6f69', 'center');
+    return ny + (S.footer ? 130 : 70);
+  };
+  const sc = document.createElement('canvas'); sc.width = W; sc.height = 6000;
+  const endY = paint(sc.getContext('2d'), 6000), H = Math.ceil(endY + 60);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; paint(cv.getContext('2d'), H);
+  remCanvas = cv; return cv;
+}
+async function remindForm(cid) {
+  const c = contractOf(cid); if (!c) return;
+  if (!lateOf(cid).length) return toast('لا توجد دفعات متأخرة على هذا العقد');
+  sheet(`<h3>تذكير ${esc(c.tenant)}</h3><p style="color:var(--muted)">جارٍ تجهيز الإشعار…</p>`);
+  const cv = await drawReminder(cid), last = remLog()[cid];
+  sheet(`<h3>تذكير ${esc(c.tenant)}</h3><img id="rc" alt="إشعار تذكير" src="${cv.toDataURL('image/png')}">${last ? `<p style="color:var(--muted);font-size:.85rem;margin:8px 0 0">آخر تذكير أُرسل: ${N(fmtD(last))}</p>` : ''}
+  ${c.phone ? '' : '<div class="hint" style="background:var(--amber-soft);color:#6b4a06">لا يوجد رقم جوال للمستأجر؛ اختر جهة الاتصال يدوياً في الواتساب.</div>'}
+  <div class="btns"><button class="btn gold" onclick="shareRemind('${cid}')">إرسال عبر واتساب</button><button class="btn ghost" onclick="saveRemind('${cid}')">حفظ الصورة</button><button class="btn ghost" onclick="window.print()">طباعة</button></div>
+  <div class="btns"><button class="btn ghost" onclick="remindText('${cid}')">رسالة نصية بدل الصورة</button></div>`);
+}
+async function saveRemind(cid) { const b = await new Promise(f => remCanvas.toBlob(f, 'image/png')); dl(b, `تذكير-${(contractOf(cid) || {}).tenant || ''}.png`); }
+async function shareRemind(cid) {
+  const c = contractOf(cid), blob = await new Promise(f => remCanvas.toBlob(f, 'image/png')), name = 'reminder.png', file = new File([blob], name, { type:'image/png' }), txt = remindMsg(cid);
+  remMark(cid);
+  if (navigator.canShare && navigator.canShare({ files:[file] })) {
+    try { await navigator.share({ files:[file], text:txt }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  dl(blob, name); toast('تم حفظ الصورة — أرفقها في المحادثة');
+  setTimeout(() => window.open(`https://wa.me/${waNumber(c)}?text=${encodeURIComponent(txt)}`, '_blank'), 600);
+}
 function remindAll() {
   const ids = [...new Set(DB.payments.filter(p => { const c = contractOf(p.contractId); return c && isActive(c) && pStatus(p) === 'overdue'; }).map(p => p.contractId))];
   if (!ids.length) return toast('لا توجد دفعات متأخرة');
