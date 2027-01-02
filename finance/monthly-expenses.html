@@ -174,6 +174,7 @@ function seed(){
 }
 const BILL_RE=/فاتور|كهرب|ماء|مياه|جوال|هاتف|انترنت|إنترنت|اتصالات|موبايلي/;
 function ensureBills(o,canMove=true){const s=o.settings;let ch=false;
+  if(!s.healthAdded){if(!s.cats.some(c=>c.id==='health')){const i=s.cats.findIndex(c=>c.id==='family');s.cats.splice(i>=0?i+1:s.cats.length,0,{id:'health',name:'الصحة والعلاج',color:'plum',budget:0})}s.healthAdded=1;ch=true}
   if(!s.cats.some(c=>c.id==='bills')){const i=s.cats.findIndex(c=>c.id==='commit')+1;s.cats.splice(i,0,{id:'bills',name:'الفواتير',color:'teal',fixed:true,budget:0});ch=true}
   if(canMove&&!s.billsMoved){Object.values(o.months).forEach(m=>m.entries.forEach(e=>{if(e.cat!=='bills'&&BILL_RE.test(e.desc||''))e.cat='bills'}));
     (s.template||[]).forEach(t=>{if(BILL_RE.test(t.desc||''))t.cat='bills'});s.billsMoved=1;ch=true}
